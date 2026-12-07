@@ -333,6 +333,7 @@
                     <span id="kpi-sold-pct" class="font-mono font-bold px-2 py-0.5 rounded-full bg-lagoon/15 text-lagoon">0,0 %</span>
                 </div>
             </div>
+
             <div class="glass-panel rounded-3xl p-6 border-arcane/30 shadow-card relative overflow-hidden hover:border-arcane/55 transition-colors">
                 <div class="flex items-center justify-between mb-3">
                     <span class="text-xs font-bold uppercase tracking-wider text-purple-300">Delivered Tickets</span>
@@ -412,7 +413,7 @@
                             <th class="py-3.5 px-4">Kategorie & Gewinnmarge</th>
                             <th class="py-3.5 px-4 text-right cursor-pointer hover:text-moon" onclick="toggleSort('grossAmount')">Betrag / VK ↕</th>
                             <th class="py-3.5 px-4 text-center">Beleg</th>
-                            <th class="py-3.5 px-4 sm:px-6 text-right">Aktionen</th>
+                            <th class="py-3.5 px-4 sm:px-6 text-right">Club & Aktionen</th>
                         </tr>
                     </thead>
                     <tbody id="ledger-tbody" class="divide-y divide-moonlight/10 text-sm"></tbody>
@@ -637,9 +638,10 @@
             </div>
 
             <div>
-                <label class="block text-xs font-bold text-moonlight/90 mb-1.5">Event / Ticket-Beschreibung *</label>
-                <input type="text" id="exp-desc" required placeholder="z.B. 2x VIP Front of Stage / Membership Q1"
+                <label class="block text-xs font-bold text-moonlight/90 mb-1.5">Event / Ticket-Beschreibung (Team wird automatisch erkannt) *</label>
+                <input type="text" id="exp-desc" required oninput="updateTeamDetectionPreview()" placeholder="z.B. Arsenal vs Chelsea · 2x Upper Tier"
                     class="w-full bg-abyss border border-moonlight/20 rounded-2xl px-3.5 py-2.5 text-xs font-semibold text-moonlight">
+                <div id="form-team-preview" class="hidden mt-2 flex items-center gap-2 text-[11px] font-bold text-moonlight/80 bg-vault/80 border border-moonlight/10 rounded-xl px-3 py-1.5"></div>
             </div>
 
             <label class="flex items-center gap-3 bg-vault/70 border border-moonlight/10 rounded-2xl p-3.5 cursor-pointer">
@@ -732,7 +734,7 @@
         import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
         import { getAuth, signInAnonymously, signInWithCustomToken, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
         import { getFirestore, doc, setDoc, getDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
-        
+
         const USER_FIREBASE_CONFIG = {
             apiKey: "AIzaSyCCWVObbbDpUNaBYvF_DCkVffrK5ndtigI",
             authDomain: "goon-lagoon-premium.firebaseapp.com",
@@ -750,6 +752,118 @@
         let currentUser = null;
         let unsubscribeVault = null;
         let isApplyingRemoteUpdate = false;
+
+        // FUSSBALL-TEAM DATENBANK (Erstgenanntes Team wird mit Wappen erkannt)
+        const FOOTBALL_CLUBS = [
+            // Premier League
+            { name: 'Arsenal', short: 'ARS', color: '#EF0107', crest: 'https://resources.premierleague.com/premierleague/badges/50/t3.png', aliases: ['arsenal', 'gunners', 'afc'] },
+            { name: 'Chelsea', short: 'CHE', color: '#034694', crest: 'https://resources.premierleague.com/premierleague/badges/50/t8.png', aliases: ['chelsea', 'blues', 'cfc'] },
+            { name: 'Tottenham Hotspur', short: 'TOT', color: '#132257', crest: 'https://resources.premierleague.com/premierleague/badges/50/t6.png', aliases: ['tottenham', 'spurs', 'hotspur', 'thfc'] },
+            { name: 'Liverpool', short: 'LIV', color: '#C8102E', crest: 'https://resources.premierleague.com/premierleague/badges/50/t14.png', aliases: ['liverpool', 'lfc', 'reds'] },
+            { name: 'Manchester City', short: 'MCI', color: '#6CABDD', crest: 'https://resources.premierleague.com/premierleague/badges/50/t43.png', aliases: ['manchester city', 'man city', 'mancity', 'mcfc'] },
+            { name: 'Manchester United', short: 'MUN', color: '#DA291C', crest: 'https://resources.premierleague.com/premierleague/badges/50/t1.png', aliases: ['manchester united', 'man united', 'man utd', 'manutd', 'mufc'] },
+            { name: 'Newcastle United', short: 'NEW', color: '#241F20', crest: 'https://resources.premierleague.com/premierleague/badges/50/t4.png', aliases: ['newcastle', 'nufc', 'magpies'] },
+            { name: 'Aston Villa', short: 'AVL', color: '#670E36', crest: 'https://resources.premierleague.com/premierleague/badges/50/t7.png', aliases: ['aston villa', 'villa', 'avfc'] },
+            { name: 'West Ham United', short: 'WHU', color: '#7A263A', crest: 'https://resources.premierleague.com/premierleague/badges/50/t21.png', aliases: ['west ham', 'westham', 'hammers', 'whufc'] },
+            { name: 'Brighton', short: 'BHA', color: '#0057B8', crest: 'https://resources.premierleague.com/premierleague/badges/50/t36.png', aliases: ['brighton', 'seagulls', 'bhafc'] },
+            { name: 'Fulham', short: 'FUL', color: '#CC0000', crest: 'https://resources.premierleague.com/premierleague/badges/50/t54.png', aliases: ['fulham', 'ffc'] },
+            { name: 'Crystal Palace', short: 'CRY', color: '#1B458F', crest: 'https://resources.premierleague.com/premierleague/badges/50/t31.png', aliases: ['crystal palace', 'palace', 'cpfc'] },
+            { name: 'Brentford', short: 'BRE', color: '#E30613', crest: 'https://resources.premierleague.com/premierleague/badges/50/t94.png', aliases: ['brentford', 'bees'] },
+            { name: 'Nottingham Forest', short: 'NFO', color: '#DD0000', crest: 'https://resources.premierleague.com/premierleague/badges/50/t17.png', aliases: ['nottingham', 'forest', 'nffc'] },
+            { name: 'Wolverhampton', short: 'WOL', color: '#FDB913', crest: 'https://resources.premierleague.com/premierleague/badges/50/t39.png', aliases: ['wolverhampton', 'wolves', 'wwfc'] },
+            { name: 'Everton', short: 'EVE', color: '#003399', crest: 'https://resources.premierleague.com/premierleague/badges/50/t11.png', aliases: ['everton', 'toffees', 'efc'] },
+            { name: 'Bournemouth', short: 'BOU', color: '#DA291C', crest: 'https://resources.premierleague.com/premierleague/badges/50/t91.png', aliases: ['bournemouth', 'cherries', 'afcb'] },
+            { name: 'Leicester City', short: 'LEI', color: '#003090', crest: 'https://resources.premierleague.com/premierleague/badges/50/t13.png', aliases: ['leicester', 'foxes', 'lcfc'] },
+            { name: 'Ipswich Town', short: 'IPS', color: '#0044A9', crest: 'https://resources.premierleague.com/premierleague/badges/50/t40.png', aliases: ['ipswich', 'itfc'] },
+            { name: 'Southampton', short: 'SOU', color: '#D71920', crest: 'https://resources.premierleague.com/premierleague/badges/50/t20.png', aliases: ['southampton', 'saints', 'sfc'] },
+            // Süper Lig
+            { name: 'Fenerbahçe', short: 'FB', color: '#FFED00', crest: 'https://tmssl.akamaized.net//images/wappen/head/36.png', aliases: ['fenerbahce', 'fenerbahçe', 'fener'] },
+            { name: 'Galatasaray', short: 'GS', color: '#A90432', crest: 'https://tmssl.akamaized.net//images/wappen/head/141.png', aliases: ['galatasaray', 'gala', 'cimbom'] },
+            { name: 'Beşiktaş', short: 'BJK', color: '#FFFFFF', crest: 'https://tmssl.akamaized.net//images/wappen/head/114.png', aliases: ['besiktas', 'beşiktaş', 'bjk'] },
+            // Bundesliga & Deutschland
+            { name: 'FC Bayern München', short: 'FCB', color: '#DC052D', crest: 'https://tmssl.akamaized.net//images/wappen/head/27.png', aliases: ['bayern', 'fc bayern'] },
+            { name: 'Borussia Dortmund', short: 'BVB', color: '#FDE100', crest: 'https://tmssl.akamaized.net//images/wappen/head/16.png', aliases: ['dortmund', 'bvb', 'borussia dortmund'] },
+            { name: 'Bayer Leverkusen', short: 'B04', color: '#E32221', crest: 'https://tmssl.akamaized.net//images/wappen/head/15.png', aliases: ['leverkusen', 'bayer 04', 'b04'] },
+            { name: 'Eintracht Frankfurt', short: 'SGE', color: '#E1000F', crest: 'https://tmssl.akamaized.net//images/wappen/head/24.png', aliases: ['frankfurt', 'eintracht', 'sge'] },
+            { name: 'VfB Stuttgart', short: 'VFB', color: '#E32219', crest: 'https://tmssl.akamaized.net//images/wappen/head/79.png', aliases: ['stuttgart', 'vfb'] },
+            { name: '1. FC Köln', short: 'KOE', color: '#ED1C24', crest: 'https://tmssl.akamaized.net//images/wappen/head/3.png', aliases: ['köln', 'koln', 'fc köln', 'effzeh'] },
+            { name: 'Borussia Mönchengladbach', short: 'BMG', color: '#000000', crest: 'https://tmssl.akamaized.net//images/wappen/head/18.png', aliases: ['gladbach', 'mönchengladbach', 'bmg'] },
+            { name: 'FC Schalke 04', short: 'S04', color: '#004D9D', crest: 'https://tmssl.akamaized.net//images/wappen/head/33.png', aliases: ['schalke', 's04'] },
+            { name: 'Hamburger SV', short: 'HSV', color: '#005CA9', crest: 'https://tmssl.akamaized.net//images/wappen/head/41.png', aliases: ['hsv', 'hamburger sv', 'hamburg'] },
+            // Europa Top-Clubs
+            { name: 'Real Madrid', short: 'RMA', color: '#FEBE10', crest: 'https://tmssl.akamaized.net//images/wappen/head/418.png', aliases: ['real madrid', 'madrid'] },
+            { name: 'FC Barcelona', short: 'BAR', color: '#A50044', crest: 'https://tmssl.akamaized.net//images/wappen/head/131.png', aliases: ['barcelona', 'barca', 'barça'] },
+            { name: 'Atlético Madrid', short: 'ATM', color: '#CB3524', crest: 'https://tmssl.akamaized.net//images/wappen/head/13.png', aliases: ['atletico', 'atlético'] },
+            { name: 'Paris Saint-Germain', short: 'PSG', color: '#004170', crest: 'https://tmssl.akamaized.net//images/wappen/head/583.png', aliases: ['psg', 'paris'] },
+            { name: 'Inter Mailand', short: 'INT', color: '#010E80', crest: 'https://tmssl.akamaized.net//images/wappen/head/46.png', aliases: ['inter', 'inter mailand', 'inter milan'] },
+            { name: 'AC Mailand', short: 'ACM', color: '#FB090B', crest: 'https://tmssl.akamaized.net//images/wappen/head/5.png', aliases: ['ac milan', 'ac mailand', 'milan'] },
+            { name: 'Juventus', short: 'JUV', color: '#FFFFFF', crest: 'https://tmssl.akamaized.net//images/wappen/head/506.png', aliases: ['juventus', 'juve'] }
+        ];
+
+        function detectFirstMentionedTeam(text) {
+            const source = String(text || '').toLowerCase();
+            if (!source.trim()) return null;
+
+            let earliestIndex = Infinity;
+            let matchedClub = null;
+
+            for (const club of FOOTBALL_CLUBS) {
+                for (const alias of club.aliases) {
+                    const escaped = alias.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+                    const regex = new RegExp(`(^|[^a-zäöüß0-9])${escaped}([^a-zäöüß0-9]|$)`, 'i');
+                    const match = regex.exec(source);
+                    if (match) {
+                        const pos = match.index + (match[1] ? match[1].length : 0);
+                        if (pos < earliestIndex) {
+                            earliestIndex = pos;
+                            matchedClub = club;
+                        }
+                    }
+                }
+            }
+            return matchedClub;
+        }
+
+        function renderTeamCrestBadgeHtml(item, compact = true) {
+            const club = detectFirstMentionedTeam(`${item.description || ''} ${item.vendor || ''}`);
+            if (!club) return '';
+
+            const fallbackSvg = `data:image/svg+xml;utf8,${encodeURIComponent(
+                `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><path d="M16 2 L28 6 V16 C28 23 22 28 16 30 C10 28 4 23 4 16 V6 Z" fill="${club.color}" stroke="#E6E9F2" stroke-width="2"/><text x="16" y="19" font-family="sans-serif" font-size="9" font-weight="bold" fill="#FFFFFF" text-anchor="middle">${club.short}</text></svg>`
+            )}`;
+
+            if (compact) {
+                return `
+                    <span title="Zugehöriges Team: ${escapeHtml(club.name)}"
+                        class="inline-flex items-center gap-1.5 px-2 py-1 rounded-full bg-vault border border-moonlight/15 text-[10px] font-mono font-bold text-moonlight/90 mr-1.5 shadow-xs align-middle">
+                        <img src="${club.crest}" onerror="this.onerror=null; this.src='${fallbackSvg}';" alt="${escapeHtml(club.name)}"
+                            class="w-4 h-4 object-contain shrink-0 rounded-xs">
+                        <span>${escapeHtml(club.short)}</span>
+                    </span>
+                `;
+            }
+
+            return `
+                <img src="${club.crest}" onerror="this.onerror=null; this.src='${fallbackSvg}';" alt="${escapeHtml(club.name)}"
+                    class="w-4 h-4 object-contain shrink-0">
+                <span>Erkanntes Team: <strong class="text-moon">${escapeHtml(club.name)}</strong> (${escapeHtml(club.short)})</span>
+            `;
+        }
+
+        function updateTeamDetectionPreview() {
+            const previewEl = document.getElementById('form-team-preview');
+            if (!previewEl) return;
+            const desc = document.getElementById('exp-desc')?.value || '';
+            const vendor = document.getElementById('exp-vendor')?.value || '';
+            const club = detectFirstMentionedTeam(`${desc} ${vendor}`);
+            if (!club) {
+                previewEl.classList.add('hidden');
+                previewEl.innerHTML = '';
+                return;
+            }
+            previewEl.innerHTML = renderTeamCrestBadgeHtml({ description: desc, vendor }, false);
+            previewEl.classList.remove('hidden');
+        }
 
         function getVaultCodeFromUrl() {
             try {
@@ -1310,7 +1424,7 @@
                 });
             }
         }
-        
+
         function toggleDeliveredStatus(id) {
             const item = expenses.find(e => e.id === id);
             if (!item) return;
@@ -1344,7 +1458,7 @@
             const low = catName.toLowerCase();
             return low.includes('ticket-ek') || low.includes('ticket ek') || low.includes('ticketeinkauf') || low.includes('ticket-einkauf');
         }
-        
+
         function populateCategoryDropdowns() {
             const filterSelect = document.getElementById('filter-category');
             const formSelect = document.getElementById('exp-category');
@@ -1440,7 +1554,8 @@
                     return false;
                 }
                 if (searchQuery && !isSecretWord) {
-                    const hay = `${item.vendor || ''} ${item.description || ''} ${item.category || ''} ${item.paymentMethod || ''}`.toLowerCase();
+                    const detectedClub = detectFirstMentionedTeam(`${item.description || ''} ${item.vendor || ''}`);
+                    const hay = `${item.vendor || ''} ${item.description || ''} ${item.category || ''} ${item.paymentMethod || ''} ${detectedClub ? detectedClub.name + ' ' + detectedClub.short : ''}`.toLowerCase();
                     if (!hay.includes(searchQuery)) return false;
                 }
                 return true;
@@ -1479,7 +1594,7 @@
                     ticketEkTotal += cost;
                     listedTicketCount += qty;
                     listedPotentialMargin += (gross - cost);
-                } else if (isSoldCategory(item.category)|| Boolean(item.delivered) || isDeliveredCategory(item.category)) {
+                } else if (isSoldCategory(item.category) || Boolean(item.delivered) || isDeliveredCategory(item.category)) {
                     soldRevenue += gross;
                     ticketEkTotal += cost;
                     soldCostTotal += cost;
@@ -1506,7 +1621,7 @@
             const delMarginEl = document.getElementById('kpi-delivered-margin');
             delMarginEl.textContent = `Marge: ${delSign}${formatMoney(deliveredMargin)}`;
             delMarginEl.className = deliveredMargin >= 0 ? 'font-mono font-semibold text-lagoon' : 'font-mono font-semibold text-crimson';
-            
+
             document.getElementById('kpi-expenses-total').textContent = formatMoney(totalExpenses);
             document.getElementById('kpi-expenses-mem').textContent = formatMoney(memExpenses);
             document.getElementById('kpi-expenses-ticket-ek').textContent = formatMoney(ticketEkTotal);
@@ -1574,11 +1689,14 @@
 
             activeListed.forEach(item => {
                 const qty = Math.max(1, Number(item.quantity) || 1);
+                const club = detectFirstMentionedTeam(`${item.description || ''} ${item.vendor || ''}`);
+                const clubImg = club ? `<img src="${club.crest}" alt="${escapeHtml(club.name)}" class="w-4 h-4 object-contain shrink-0">` : '';
                 const btn = document.createElement('button');
                 btn.type = 'button';
                 btn.onclick = () => openExpenseDrawerForSoldFromListed(item.id);
                 btn.className = 'flex items-center gap-2 px-3.5 py-2 rounded-full bg-abyss/90 border border-spectral/30 hover:border-lagoon hover:bg-lagoon/10 text-xs font-bold text-moonlight shadow-xs transition-all';
                 btn.innerHTML = `
+                    ${clubImg}
                     <span class="px-1.5 py-0.5 rounded-full bg-spectral/20 text-spectral font-mono text-[10px]">${qty}×</span>
                     <span class="truncate max-w-[180px]">${escapeHtml(item.description || item.vendor)}</span>
                     <span class="font-mono text-moonlight/65">${formatMoney(item.grossAmount)}</span>
@@ -1662,6 +1780,8 @@
                     ? `<span class="inline-block px-1.5 py-0.2 rounded bg-moon/20 border border-moon/35 text-moon font-mono text-[10px] font-bold ml-1" title="Ursprünglich in Britischen Pfund (£) erfasst">£ GBP</span>`
                     : '';
 
+                const teamCrestHtml = renderTeamCrestBadgeHtml(item, true);
+
                 const tr = document.createElement('tr');
                 tr.className = 'hover:bg-vault/60 transition-colors group';
                 tr.innerHTML = `
@@ -1703,6 +1823,7 @@
                     </td>
                     <td class="py-3.5 px-4 sm:px-6 text-right whitespace-nowrap">
                         <div class="inline-flex items-center gap-1">
+                            ${teamCrestHtml}
                             ${isListed ? `
                                 <button type="button" onclick="openExpenseDrawerForSoldFromListed('${item.id}')" title="Als Sold Tickets verbuchen"
                                     class="px-2.5 py-1.5 rounded-full bg-lagoon/15 border border-lagoon/35 hover:bg-lagoon text-lagoon hover:text-abyss text-[11px] font-bold transition-colors mr-1">
@@ -1837,6 +1958,7 @@
 
             handleCategoryChangeInForm();
             updateTaxPreview();
+            updateTeamDetectionPreview();
 
             document.getElementById('expense-drawer-backdrop').classList.remove('hidden');
             document.getElementById('expense-drawer').classList.remove('translate-x-full');
@@ -1932,6 +2054,7 @@
             document.getElementById('exp-payment').value = item.paymentMethod || 'Stripe / Auszahlung';
 
             updateTaxPreview();
+            updateTeamDetectionPreview();
             showToast(`"${item.description}" übernommen!`);
         }
 
@@ -2594,14 +2717,16 @@
                 showToast('Keine Daten zum Exportieren vorhanden.');
                 return;
             }
-            const headers = ['Datum', 'Kategorie', 'Anzahl', 'Anbieter', 'Beschreibung', 'EK_EUR', 'Brutto_VK_EUR', 'Gewinnmarge_EUR', 'Originalwaehrung', 'Beleg'];
+            const headers = ['Datum', 'Kategorie', 'Team', 'Anzahl', 'Anbieter', 'Beschreibung', 'EK_EUR', 'Brutto_VK_EUR', 'Gewinnmarge_EUR', 'Originalwaehrung', 'Beleg'];
             const rows = filtered.map(e => {
                 const gross = Number(e.grossAmount) || 0;
                 const cost = Number(e.costBasis) || 0;
                 const margin = isSoldCategory(e.category) ? (gross - cost) : 0;
+                const club = detectFirstMentionedTeam(`${e.description || ''} ${e.vendor || ''}`);
                 return [
                     e.date,
                     `"${(e.category || '').replace(/"/g, '""')}"`,
+                    `"${(club ? club.name : '').replace(/"/g, '""')}"`,
                     Math.max(1, Number(e.quantity) || 1),
                     `"${(e.vendor || '').replace(/"/g, '""')}"`,
                     `"${(e.description || '').replace(/"/g, '""')}"`,
@@ -2739,6 +2864,7 @@
             swapNetGrossMode,
             toggleFormCurrency,
             updateTaxPreview,
+            updateTeamDetectionPreview,
             saveExpenseForm,
             deleteExpense,
             toggleReceiptStatus,
