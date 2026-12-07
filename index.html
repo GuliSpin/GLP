@@ -131,6 +131,41 @@
 </head>
 <body class="min-h-screen flex flex-col selection:bg-moon selection:text-abyss relative">
 
+    <!-- LOGIN OVERLAY (Sperrt den Tresor bis zur Anmeldung) -->
+    <div id="auth-lock-screen" class="fixed inset-0 z-[100] bg-abyss/95 backdrop-blur-2xl flex items-center justify-center p-4">
+        <div class="max-w-md w-full bg-obsidian border border-moon/30 rounded-3xl p-7 sm:p-8 shadow-float space-y-6 relative overflow-hidden">
+            <div class="absolute -right-12 -top-12 w-40 h-40 rounded-full bg-moon/10 blur-2xl pointer-events-none"></div>
+            <div class="text-center space-y-2 relative z-10">
+                <div class="w-14 h-14 mx-auto rounded-2xl bg-gradient-to-br from-vault via-obsidian to-abyss border border-moon/45 text-moon flex items-center justify-center shadow-glowMoon sigil-glow">
+                    <i class="ph-bold ph-lock-key text-2xl"></i>
+                </div>
+                <div class="font-mystic font-extrabold text-xl tracking-wider text-moonlight pt-1">
+                    Goon Lagoon <span class="text-moon">premium</span>
+                </div>
+                <p class="text-xs text-moonlight/55">Nocturne Vault · Bitte mit deinem Admin-Account anmelden</p>
+            </div>
+
+            <form id="auth-login-form" onsubmit="handleEmailLogin(event)" class="space-y-4 relative z-10">
+                <div>
+                    <label class="block text-xs font-bold text-moonlight/85 mb-1.5">E-Mail-Adresse</label>
+                    <input type="email" id="auth-email" required autocomplete="email" placeholder="deine@email.de"
+                        class="w-full bg-abyss border border-moonlight/20 rounded-2xl px-4 py-3 text-xs font-semibold text-moonlight focus:border-moon focus:outline-none">
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-moonlight/85 mb-1.5">Passwort</label>
+                    <input type="password" id="auth-password" required autocomplete="current-password" placeholder="••••••••"
+                        class="w-full bg-abyss border border-moonlight/20 rounded-2xl px-4 py-3 text-xs font-semibold text-moonlight focus:border-moon focus:outline-none">
+                </div>
+                <div id="auth-error-msg" class="hidden text-xs font-bold text-crimson bg-crimson/15 border border-crimson/30 rounded-xl px-3.5 py-2.5"></div>
+                <button type="submit" id="auth-submit-btn"
+                    class="w-full py-3 rounded-full bg-gradient-to-r from-moon to-amber-500 text-abyss font-bold text-xs sm:text-sm hover:brightness-110 shadow-glowMoon transition-all flex items-center justify-center gap-2">
+                    <i class="ph-bold ph-sign-in text-base"></i>
+                    <span>Tresor entsperren</span>
+                </button>
+            </form>
+        </div>
+    </div>
+
     <canvas id="lagoon-particles" class="fixed inset-0 pointer-events-none z-50 opacity-0 transition-opacity duration-700"></canvas>
 
     <!-- Book of Ra / Pharaonen-Vault & Speed Ausgaben Effekt Overlay -->
@@ -218,6 +253,12 @@
                     class="flex items-center gap-1.5 px-3.5 py-2 text-xs font-bold rounded-full bg-obsidian border border-lagoon/35 text-moonlight/90 hover:border-lagoon hover:text-lagoon shadow-card transition-all">
                     <span id="header-sync-dot" class="w-2 h-2 rounded-full bg-moon animate-pulse"></span>
                     <span id="header-sync-label">Sync</span>
+                </button>
+
+                <button type="button" onclick="handleLogout()" title="Abmelden & Tresor sperren"
+                    class="flex items-center gap-1.5 px-3 py-2 text-xs font-bold rounded-full bg-obsidian border border-crimson/35 text-crimson hover:bg-crimson hover:text-white shadow-card transition-all">
+                    <i class="ph-bold ph-sign-out text-sm"></i>
+                    <span class="hidden md:inline">Logout</span>
                 </button>
 
                 <button type="button" onclick="openExpenseDrawer()"
@@ -732,8 +773,8 @@
 
     <script type="module">
         import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
-        import { getAuth, signInAnonymously, signInWithCustomToken, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
-        import { getFirestore, doc, setDoc, getDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+        import { getAuth, signInWithEmailAndPassword, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { getFirestore, doc, setDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
 
         const USER_FIREBASE_CONFIG = {
             apiKey: "AIzaSyCCWVObbbDpUNaBYvF_DCkVffrK5ndtigI",
@@ -755,7 +796,6 @@
 
         // FUSSBALL-TEAM DATENBANK (Erstgenanntes Team inkl. 3-Buchstaben-Kürzel wird mit Wappen erkannt)
         const FOOTBALL_CLUBS = [
-            // Premier League
             { name: 'Arsenal', short: 'ARS', color: '#EF0107', crest: 'https://resources.premierleague.com/premierleague/badges/50/t3.png', aliases: ['arsenal', 'ars', 'gunners', 'afc'] },
             { name: 'Chelsea', short: 'CHE', color: '#034694', crest: 'https://resources.premierleague.com/premierleague/badges/50/t8.png', aliases: ['chelsea', 'che', 'blues', 'cfc'] },
             { name: 'Tottenham Hotspur', short: 'TOT', color: '#132257', crest: 'https://resources.premierleague.com/premierleague/badges/50/t6.png', aliases: ['tottenham', 'tot', 'spurs', 'hotspur', 'thfc'] },
@@ -776,11 +816,9 @@
             { name: 'Leicester City', short: 'LEI', color: '#003090', crest: 'https://resources.premierleague.com/premierleague/badges/50/t13.png', aliases: ['leicester', 'lei', 'foxes', 'lcfc'] },
             { name: 'Ipswich Town', short: 'IPS', color: '#0044A9', crest: 'https://resources.premierleague.com/premierleague/badges/50/t40.png', aliases: ['ipswich', 'ips', 'itfc'] },
             { name: 'Southampton', short: 'SOU', color: '#D71920', crest: 'https://resources.premierleague.com/premierleague/badges/50/t20.png', aliases: ['southampton', 'sou', 'saints', 'sfc'] },
-            // Süper Lig
             { name: 'Fenerbahçe', short: 'FB', color: '#FFED00', crest: 'https://tmssl.akamaized.net//images/wappen/head/36.png', aliases: ['fenerbahce', 'fenerbahçe', 'fener', 'fb'] },
             { name: 'Galatasaray', short: 'GS', color: '#A90432', crest: 'https://tmssl.akamaized.net//images/wappen/head/141.png', aliases: ['galatasaray', 'gala', 'cimbom', 'gs'] },
             { name: 'Beşiktaş', short: 'BJK', color: '#FFFFFF', crest: 'https://tmssl.akamaized.net//images/wappen/head/114.png', aliases: ['besiktas', 'beşiktaş', 'bjk'] },
-            // Bundesliga & Deutschland
             { name: 'FC Bayern München', short: 'FCB', color: '#DC052D', crest: 'https://tmssl.akamaized.net//images/wappen/head/27.png', aliases: ['bayern', 'fc bayern', 'fcb'] },
             { name: 'Borussia Dortmund', short: 'BVB', color: '#FDE100', crest: 'https://tmssl.akamaized.net//images/wappen/head/16.png', aliases: ['dortmund', 'bvb', 'borussia dortmund'] },
             { name: 'Bayer Leverkusen', short: 'B04', color: '#E32221', crest: 'https://tmssl.akamaized.net//images/wappen/head/15.png', aliases: ['leverkusen', 'bayer 04', 'b04'] },
@@ -790,7 +828,6 @@
             { name: 'Borussia Mönchengladbach', short: 'BMG', color: '#000000', crest: 'https://tmssl.akamaized.net//images/wappen/head/18.png', aliases: ['gladbach', 'mönchengladbach', 'bmg'] },
             { name: 'FC Schalke 04', short: 'S04', color: '#004D9D', crest: 'https://tmssl.akamaized.net//images/wappen/head/33.png', aliases: ['schalke', 's04'] },
             { name: 'Hamburger SV', short: 'HSV', color: '#005CA9', crest: 'https://tmssl.akamaized.net//images/wappen/head/41.png', aliases: ['hsv', 'hamburger sv', 'hamburg'] },
-            // Europa Top-Clubs
             { name: 'Real Madrid', short: 'RMA', color: '#FEBE10', crest: 'https://tmssl.akamaized.net//images/wappen/head/418.png', aliases: ['real madrid', 'madrid', 'rma'] },
             { name: 'FC Barcelona', short: 'BAR', color: '#A50044', crest: 'https://tmssl.akamaized.net//images/wappen/head/131.png', aliases: ['barcelona', 'barca', 'barça', 'bar'] },
             { name: 'Atlético Madrid', short: 'ATM', color: '#CB3524', crest: 'https://tmssl.akamaized.net//images/wappen/head/13.png', aliases: ['atletico', 'atlético', 'atm'] },
@@ -914,9 +951,7 @@
                     currencySettings
                 };
                 localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(payload));
-            } catch (e) {
-                console.warn('Lokales Speichern im Browser eingeschränkt:', e);
-            }
+            } catch (e) {}
         }
 
         function loadStateFromLocalBrowser() {
@@ -924,21 +959,13 @@
                 const raw = localStorage.getItem(LOCAL_STORAGE_KEY);
                 if (!raw) return false;
                 const parsed = JSON.parse(raw);
-                if (Array.isArray(parsed.expenses)) {
-                    expenses = parsed.expenses;
-                }
-                if (Array.isArray(parsed.categories) && parsed.categories.length > 0) {
-                    categories = parsed.categories;
-                }
+                if (Array.isArray(parsed.expenses)) expenses = parsed.expenses;
+                if (Array.isArray(parsed.categories) && parsed.categories.length > 0) categories = parsed.categories;
                 if (parsed.currencySettings && typeof parsed.currencySettings === 'object') {
-                    currencySettings = {
-                        ...currencySettings,
-                        ...parsed.currencySettings
-                    };
+                    currencySettings = { ...currencySettings, ...parsed.currencySettings };
                 }
                 return true;
             } catch (e) {
-                console.warn('Fehler beim Laden aus lokalem Browser-Speicher:', e);
                 return false;
             }
         }
@@ -971,41 +998,92 @@
             return null;
         }
 
+        // E-MAIL & PASSWORT LOGIN LOGIK
+        async function handleEmailLogin(event) {
+            event.preventDefault();
+            if (!auth) return;
+
+            const email = document.getElementById('auth-email').value.trim();
+            const password = document.getElementById('auth-password').value;
+            const errorBox = document.getElementById('auth-error-msg');
+            const submitBtn = document.getElementById('auth-submit-btn');
+
+            errorBox.classList.add('hidden');
+            submitBtn.disabled = true;
+            submitBtn.innerHTML = '<span>Prüfe Zugangsdaten...</span>';
+
+            try {
+                await signInWithEmailAndPassword(auth, email, password);
+                document.getElementById('auth-password').value = '';
+            } catch (err) {
+                let msg = 'Anmeldung fehlgeschlagen. Bitte E-Mail & Passwort prüfen.';
+                if (err.code === 'auth/invalid-credential' || err.code === 'auth/wrong-password' || err.code === 'auth/user-not-found') {
+                    msg = 'E-Mail oder Passwort ist falsch.';
+                } else if (err.code === 'auth/operation-not-allowed') {
+                    msg = 'Bitte aktiviere in Firebase unter Authentication → Sign-in method zuerst „E-Mail/Passwort“.';
+                } else if (err.code === 'auth/too-many-requests') {
+                    msg = 'Zu viele Fehlversuche. Bitte kurz warten.';
+                }
+                errorBox.textContent = msg;
+                errorBox.classList.remove('hidden');
+            } finally {
+                submitBtn.disabled = false;
+                submitBtn.innerHTML = '<i class="ph-bold ph-sign-in text-base"></i><span>Tresor entsperren</span>';
+            }
+        }
+
+        async function handleLogout() {
+            if (!auth) return;
+            try {
+                if (unsubscribeVault) {
+                    unsubscribeVault();
+                    unsubscribeVault = null;
+                }
+                await signOut(auth);
+                expenses = [];
+                renderApp();
+                showToast('Tresor gesperrt & abgemeldet.');
+            } catch (e) {
+                showToast('Fehler beim Abmelden.');
+            }
+        }
+
         async function initCloudSync() {
             try {
                 const firebaseConfig = resolveFirebaseConfig();
                 if (!firebaseConfig) {
                     updateSyncStatusUI('local', 'Auto-Sync bereit');
-                    renderApp();
                     return;
                 }
                 const app = initializeApp(firebaseConfig);
                 auth = getAuth(app);
                 db = getFirestore(app);
 
-                updateSyncStatusUI('syncing', 'Verbinde...');
-
-                if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
-                    await signInWithCustomToken(auth, __initial_auth_token);
-                } else {
-                    await signInAnonymously(auth);
-                }
+                const lockScreen = document.getElementById('auth-lock-screen');
 
                 onAuthStateChanged(auth, (user) => {
                     currentUser = user;
-                    if (user) {
+                    if (user && !user.isAnonymous) {
+                        if (lockScreen) lockScreen.classList.add('hidden');
+                        loadStateFromLocalBrowser();
+                        ensureDeliveredCategory();
+                        loadCurrencySettings();
+                        renderApp();
                         subscribeToVault(activeVaultCode);
+                        fetchLiveExchangeRate(false);
+                    } else {
+                        if (lockScreen) lockScreen.classList.remove('hidden');
+                        updateSyncStatusUI('error', 'Gesperrt');
                     }
                 });
             } catch (err) {
                 console.error('Cloud-Sync Initialisierungsfehler:', err);
-                updateSyncStatusUI('local', 'Auto-Sync bereit');
-                renderApp();
+                updateSyncStatusUI('error', 'Auth-Fehler');
             }
         }
 
         function subscribeToVault(vaultCode) {
-            if (!db || !currentUser) return;
+            if (!db || !currentUser || currentUser.isAnonymous) return;
             activeVaultCode = sanitizeVaultCode(vaultCode);
             try {
                 window.history.replaceState(null, '', `#vault=${encodeURIComponent(activeVaultCode)}`);
@@ -1023,17 +1101,10 @@
                 isApplyingRemoteUpdate = true;
                 if (snap.exists()) {
                     const data = snap.data();
-                    if (Array.isArray(data.expenses)) {
-                        expenses = data.expenses;
-                    }
-                    if (Array.isArray(data.categories) && data.categories.length > 0) {
-                        categories = data.categories;
-                    }
+                    if (Array.isArray(data.expenses)) expenses = data.expenses;
+                    if (Array.isArray(data.categories) && data.categories.length > 0) categories = data.categories;
                     if (data.currencySettings && typeof data.currencySettings === 'object') {
-                        currencySettings = {
-                            ...currencySettings,
-                            ...data.currencySettings
-                        };
+                        currencySettings = { ...currencySettings, ...data.currencySettings };
                         updateCurrencyUI();
                     }
                     saveStateToLocalBrowser();
@@ -1047,14 +1118,17 @@
                 isApplyingRemoteUpdate = false;
             }, (error) => {
                 console.error('Firestore Snapshot Fehler:', error);
-                updateSyncStatusUI('local', 'Auto-Sync bereit');
+                if (error.code === 'permission-denied') {
+                    showToast('Zugriff verweigert: Prüfe deine UID in den Firestore-Regeln.');
+                }
+                updateSyncStatusUI('error', 'Keine Berechtigung');
             });
         }
 
         async function pushVaultStateToCloud() {
             saveStateToLocalBrowser();
             if (isApplyingRemoteUpdate) return;
-            if (!db || !currentUser) return;
+            if (!db || !currentUser || currentUser.isAnonymous) return;
             try {
                 updateSyncStatusUI('syncing', 'Speichere...');
                 const vaultDocRef = doc(db, 'artifacts', appId, 'public', 'data', 'glp_vaults', activeVaultCode);
@@ -1068,28 +1142,26 @@
                 updateSyncStatusUI('connected', `Live · ${activeVaultCode}`);
             } catch (err) {
                 console.error('Fehler beim Synchronisieren in die Cloud:', err);
-                updateSyncStatusUI('local', 'Auto-Sync bereit');
+                updateSyncStatusUI('error', 'Sync-Fehler');
             }
         }
 
         function openCloudSyncModal() {
-            const hasConfig = Boolean(resolveFirebaseConfig());
             const shareUrl = `${window.location.origin}${window.location.pathname}#vault=${encodeURIComponent(activeVaultCode)}`;
+            const userEmail = currentUser?.email || 'Nicht angemeldet';
+            const userUid = currentUser?.uid || '—';
             const html = `
                 <div class="space-y-4 text-xs text-moonlight/80">
-                    <div class="bg-vault rounded-2xl p-3.5 border ${hasConfig ? 'border-lagoon/30' : 'border-moon/30'} space-y-1.5">
+                    <div class="bg-vault rounded-2xl p-3.5 border border-lagoon/30 space-y-1.5">
                         <div class="flex items-center justify-between">
-                            <span class="font-bold ${hasConfig ? 'text-lagoon' : 'text-moon'} flex items-center gap-1.5">
-                                <span class="w-2 h-2 rounded-full ${hasConfig ? 'bg-lagoon' : 'bg-moon'}"></span>
-                                ${hasConfig ? 'Automatischer Geräte-Sync aktiv' : 'Firebase-Schlüssel noch nicht eingefügt'}
+                            <span class="font-bold text-lagoon flex items-center gap-1.5">
+                                <span class="w-2 h-2 rounded-full bg-lagoon"></span>
+                                Geschützter Cloud-Sync aktiv
                             </span>
                             <span class="font-mono text-[11px] px-2 py-0.5 rounded-full bg-abyss border border-moonlight/15 text-moon">${escapeHtml(activeVaultCode)}</span>
                         </div>
-                        <p class="text-[11px] text-moonlight/65 leading-relaxed">
-                            ${hasConfig
-                                ? 'Alle Buchungen werden automatisch über alle verbundenen Geräte synchronisiert. Über <strong>Backup</strong> und <strong>Import</strong> oben hast du jederzeit deine Sicherheitsreserve.'
-                                : 'Lege einmalig ein kostenloses Firebase-Projekt an, trage <strong>USER_FIREBASE_CONFIG</strong> oben im Script ein – danach läuft der Sync auf allen Geräten automatisch. <strong>Backup & Import</strong> stehen dir jederzeit als Sicherheitsreserve bereit.'}
-                        </p>
+                        <p class="text-[11px] text-moonlight/70">Angemeldet als: <strong>${escapeHtml(userEmail)}</strong></p>
+                        <p class="text-[10px] font-mono text-moonlight/50 break-all">UID: ${escapeHtml(userUid)}</p>
                     </div>
 
                     <div>
@@ -1117,7 +1189,7 @@
                     </div>
                 </div>
             `;
-            openCustomModal('Automatischer Sync // GLP', html);
+            openCustomModal('Geschützter Sync // GLP', html);
         }
 
         function applyNewVaultCode() {
@@ -2828,15 +2900,12 @@
         }
 
         function initApp() {
-            loadStateFromLocalBrowser();
-            ensureDeliveredCategory();
-            loadCurrencySettings();
-            renderApp();
             initCloudSync();
-            fetchLiveExchangeRate(false);
         }
 
         Object.assign(window, {
+            handleEmailLogin,
+            handleLogout,
             handleSigilClick,
             handleSearchInput,
             triggerBalanceProphecy,
