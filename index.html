@@ -639,7 +639,7 @@
 
             <div>
                 <label class="block text-xs font-bold text-moonlight/90 mb-1.5">Event / Ticket-Beschreibung (Team wird automatisch erkannt) *</label>
-                <input type="text" id="exp-desc" required oninput="updateTeamDetectionPreview()" placeholder="z.B. Arsenal vs Chelsea · 2x Upper Tier"
+                <input type="text" id="exp-desc" required oninput="updateTeamDetectionPreview()" placeholder="z.B. Ars v Everton · 2x Upper Tier"
                     class="w-full bg-abyss border border-moonlight/20 rounded-2xl px-3.5 py-2.5 text-xs font-semibold text-moonlight">
                 <div id="form-team-preview" class="hidden mt-2 flex items-center gap-2 text-[11px] font-bold text-moonlight/80 bg-vault/80 border border-moonlight/10 rounded-xl px-3 py-1.5"></div>
             </div>
@@ -753,51 +753,51 @@
         let unsubscribeVault = null;
         let isApplyingRemoteUpdate = false;
 
-        // FUSSBALL-TEAM DATENBANK (Erstgenanntes Team wird mit Wappen erkannt)
+        // FUSSBALL-TEAM DATENBANK (Erstgenanntes Team inkl. 3-Buchstaben-Kürzel wird mit Wappen erkannt)
         const FOOTBALL_CLUBS = [
             // Premier League
-            { name: 'Arsenal', short: 'ARS', color: '#EF0107', crest: 'https://resources.premierleague.com/premierleague/badges/50/t3.png', aliases: ['arsenal', 'gunners', 'afc'] },
-            { name: 'Chelsea', short: 'CHE', color: '#034694', crest: 'https://resources.premierleague.com/premierleague/badges/50/t8.png', aliases: ['chelsea', 'blues', 'cfc'] },
-            { name: 'Tottenham Hotspur', short: 'TOT', color: '#132257', crest: 'https://resources.premierleague.com/premierleague/badges/50/t6.png', aliases: ['tottenham', 'spurs', 'hotspur', 'thfc'] },
-            { name: 'Liverpool', short: 'LIV', color: '#C8102E', crest: 'https://resources.premierleague.com/premierleague/badges/50/t14.png', aliases: ['liverpool', 'lfc', 'reds'] },
-            { name: 'Manchester City', short: 'MCI', color: '#6CABDD', crest: 'https://resources.premierleague.com/premierleague/badges/50/t43.png', aliases: ['manchester city', 'man city', 'mancity', 'mcfc'] },
-            { name: 'Manchester United', short: 'MUN', color: '#DA291C', crest: 'https://resources.premierleague.com/premierleague/badges/50/t1.png', aliases: ['manchester united', 'man united', 'man utd', 'manutd', 'mufc'] },
-            { name: 'Newcastle United', short: 'NEW', color: '#241F20', crest: 'https://resources.premierleague.com/premierleague/badges/50/t4.png', aliases: ['newcastle', 'nufc', 'magpies'] },
-            { name: 'Aston Villa', short: 'AVL', color: '#670E36', crest: 'https://resources.premierleague.com/premierleague/badges/50/t7.png', aliases: ['aston villa', 'villa', 'avfc'] },
-            { name: 'West Ham United', short: 'WHU', color: '#7A263A', crest: 'https://resources.premierleague.com/premierleague/badges/50/t21.png', aliases: ['west ham', 'westham', 'hammers', 'whufc'] },
-            { name: 'Brighton', short: 'BHA', color: '#0057B8', crest: 'https://resources.premierleague.com/premierleague/badges/50/t36.png', aliases: ['brighton', 'seagulls', 'bhafc'] },
-            { name: 'Fulham', short: 'FUL', color: '#CC0000', crest: 'https://resources.premierleague.com/premierleague/badges/50/t54.png', aliases: ['fulham', 'ffc'] },
-            { name: 'Crystal Palace', short: 'CRY', color: '#1B458F', crest: 'https://resources.premierleague.com/premierleague/badges/50/t31.png', aliases: ['crystal palace', 'palace', 'cpfc'] },
-            { name: 'Brentford', short: 'BRE', color: '#E30613', crest: 'https://resources.premierleague.com/premierleague/badges/50/t94.png', aliases: ['brentford', 'bees'] },
-            { name: 'Nottingham Forest', short: 'NFO', color: '#DD0000', crest: 'https://resources.premierleague.com/premierleague/badges/50/t17.png', aliases: ['nottingham', 'forest', 'nffc'] },
-            { name: 'Wolverhampton', short: 'WOL', color: '#FDB913', crest: 'https://resources.premierleague.com/premierleague/badges/50/t39.png', aliases: ['wolverhampton', 'wolves', 'wwfc'] },
-            { name: 'Everton', short: 'EVE', color: '#003399', crest: 'https://resources.premierleague.com/premierleague/badges/50/t11.png', aliases: ['everton', 'toffees', 'efc'] },
-            { name: 'Bournemouth', short: 'BOU', color: '#DA291C', crest: 'https://resources.premierleague.com/premierleague/badges/50/t91.png', aliases: ['bournemouth', 'cherries', 'afcb'] },
-            { name: 'Leicester City', short: 'LEI', color: '#003090', crest: 'https://resources.premierleague.com/premierleague/badges/50/t13.png', aliases: ['leicester', 'foxes', 'lcfc'] },
-            { name: 'Ipswich Town', short: 'IPS', color: '#0044A9', crest: 'https://resources.premierleague.com/premierleague/badges/50/t40.png', aliases: ['ipswich', 'itfc'] },
-            { name: 'Southampton', short: 'SOU', color: '#D71920', crest: 'https://resources.premierleague.com/premierleague/badges/50/t20.png', aliases: ['southampton', 'saints', 'sfc'] },
+            { name: 'Arsenal', short: 'ARS', color: '#EF0107', crest: 'https://resources.premierleague.com/premierleague/badges/50/t3.png', aliases: ['arsenal', 'ars', 'gunners', 'afc'] },
+            { name: 'Chelsea', short: 'CHE', color: '#034694', crest: 'https://resources.premierleague.com/premierleague/badges/50/t8.png', aliases: ['chelsea', 'che', 'blues', 'cfc'] },
+            { name: 'Tottenham Hotspur', short: 'TOT', color: '#132257', crest: 'https://resources.premierleague.com/premierleague/badges/50/t6.png', aliases: ['tottenham', 'tot', 'spurs', 'hotspur', 'thfc'] },
+            { name: 'Liverpool', short: 'LIV', color: '#C8102E', crest: 'https://resources.premierleague.com/premierleague/badges/50/t14.png', aliases: ['liverpool', 'liv', 'lfc', 'reds'] },
+            { name: 'Manchester City', short: 'MCI', color: '#6CABDD', crest: 'https://resources.premierleague.com/premierleague/badges/50/t43.png', aliases: ['manchester city', 'man city', 'mancity', 'mci', 'mcfc'] },
+            { name: 'Manchester United', short: 'MUN', color: '#DA291C', crest: 'https://resources.premierleague.com/premierleague/badges/50/t1.png', aliases: ['manchester united', 'man united', 'man utd', 'manutd', 'mun', 'mufc'] },
+            { name: 'Newcastle United', short: 'NEW', color: '#241F20', crest: 'https://resources.premierleague.com/premierleague/badges/50/t4.png', aliases: ['newcastle', 'new', 'nufc', 'magpies'] },
+            { name: 'Aston Villa', short: 'AVL', color: '#670E36', crest: 'https://resources.premierleague.com/premierleague/badges/50/t7.png', aliases: ['aston villa', 'villa', 'avl', 'avfc'] },
+            { name: 'West Ham United', short: 'WHU', color: '#7A263A', crest: 'https://resources.premierleague.com/premierleague/badges/50/t21.png', aliases: ['west ham', 'westham', 'whu', 'hammers', 'whufc'] },
+            { name: 'Brighton', short: 'BHA', color: '#0057B8', crest: 'https://resources.premierleague.com/premierleague/badges/50/t36.png', aliases: ['brighton', 'bha', 'seagulls', 'bhafc'] },
+            { name: 'Fulham', short: 'FUL', color: '#CC0000', crest: 'https://resources.premierleague.com/premierleague/badges/50/t54.png', aliases: ['fulham', 'ful', 'ffc'] },
+            { name: 'Crystal Palace', short: 'CRY', color: '#1B458F', crest: 'https://resources.premierleague.com/premierleague/badges/50/t31.png', aliases: ['crystal palace', 'palace', 'cry', 'cpfc'] },
+            { name: 'Brentford', short: 'BRE', color: '#E30613', crest: 'https://resources.premierleague.com/premierleague/badges/50/t94.png', aliases: ['brentford', 'bre', 'bees'] },
+            { name: 'Nottingham Forest', short: 'NFO', color: '#DD0000', crest: 'https://resources.premierleague.com/premierleague/badges/50/t17.png', aliases: ['nottingham', 'forest', 'nfo', 'nffc'] },
+            { name: 'Wolverhampton', short: 'WOL', color: '#FDB913', crest: 'https://resources.premierleague.com/premierleague/badges/50/t39.png', aliases: ['wolverhampton', 'wolves', 'wol', 'wwfc'] },
+            { name: 'Everton', short: 'EVE', color: '#003399', crest: 'https://resources.premierleague.com/premierleague/badges/50/t11.png', aliases: ['everton', 'eve', 'toffees', 'efc'] },
+            { name: 'Bournemouth', short: 'BOU', color: '#DA291C', crest: 'https://resources.premierleague.com/premierleague/badges/50/t91.png', aliases: ['bournemouth', 'bou', 'cherries', 'afcb'] },
+            { name: 'Leicester City', short: 'LEI', color: '#003090', crest: 'https://resources.premierleague.com/premierleague/badges/50/t13.png', aliases: ['leicester', 'lei', 'foxes', 'lcfc'] },
+            { name: 'Ipswich Town', short: 'IPS', color: '#0044A9', crest: 'https://resources.premierleague.com/premierleague/badges/50/t40.png', aliases: ['ipswich', 'ips', 'itfc'] },
+            { name: 'Southampton', short: 'SOU', color: '#D71920', crest: 'https://resources.premierleague.com/premierleague/badges/50/t20.png', aliases: ['southampton', 'sou', 'saints', 'sfc'] },
             // Süper Lig
-            { name: 'Fenerbahçe', short: 'FB', color: '#FFED00', crest: 'https://tmssl.akamaized.net//images/wappen/head/36.png', aliases: ['fenerbahce', 'fenerbahçe', 'fener'] },
-            { name: 'Galatasaray', short: 'GS', color: '#A90432', crest: 'https://tmssl.akamaized.net//images/wappen/head/141.png', aliases: ['galatasaray', 'gala', 'cimbom'] },
+            { name: 'Fenerbahçe', short: 'FB', color: '#FFED00', crest: 'https://tmssl.akamaized.net//images/wappen/head/36.png', aliases: ['fenerbahce', 'fenerbahçe', 'fener', 'fb'] },
+            { name: 'Galatasaray', short: 'GS', color: '#A90432', crest: 'https://tmssl.akamaized.net//images/wappen/head/141.png', aliases: ['galatasaray', 'gala', 'cimbom', 'gs'] },
             { name: 'Beşiktaş', short: 'BJK', color: '#FFFFFF', crest: 'https://tmssl.akamaized.net//images/wappen/head/114.png', aliases: ['besiktas', 'beşiktaş', 'bjk'] },
             // Bundesliga & Deutschland
-            { name: 'FC Bayern München', short: 'FCB', color: '#DC052D', crest: 'https://tmssl.akamaized.net//images/wappen/head/27.png', aliases: ['bayern', 'fc bayern'] },
+            { name: 'FC Bayern München', short: 'FCB', color: '#DC052D', crest: 'https://tmssl.akamaized.net//images/wappen/head/27.png', aliases: ['bayern', 'fc bayern', 'fcb'] },
             { name: 'Borussia Dortmund', short: 'BVB', color: '#FDE100', crest: 'https://tmssl.akamaized.net//images/wappen/head/16.png', aliases: ['dortmund', 'bvb', 'borussia dortmund'] },
             { name: 'Bayer Leverkusen', short: 'B04', color: '#E32221', crest: 'https://tmssl.akamaized.net//images/wappen/head/15.png', aliases: ['leverkusen', 'bayer 04', 'b04'] },
             { name: 'Eintracht Frankfurt', short: 'SGE', color: '#E1000F', crest: 'https://tmssl.akamaized.net//images/wappen/head/24.png', aliases: ['frankfurt', 'eintracht', 'sge'] },
             { name: 'VfB Stuttgart', short: 'VFB', color: '#E32219', crest: 'https://tmssl.akamaized.net//images/wappen/head/79.png', aliases: ['stuttgart', 'vfb'] },
-            { name: '1. FC Köln', short: 'KOE', color: '#ED1C24', crest: 'https://tmssl.akamaized.net//images/wappen/head/3.png', aliases: ['köln', 'koln', 'fc köln', 'effzeh'] },
+            { name: '1. FC Köln', short: 'KOE', color: '#ED1C24', crest: 'https://tmssl.akamaized.net//images/wappen/head/3.png', aliases: ['köln', 'koln', 'fc köln', 'effzeh', 'koe'] },
             { name: 'Borussia Mönchengladbach', short: 'BMG', color: '#000000', crest: 'https://tmssl.akamaized.net//images/wappen/head/18.png', aliases: ['gladbach', 'mönchengladbach', 'bmg'] },
             { name: 'FC Schalke 04', short: 'S04', color: '#004D9D', crest: 'https://tmssl.akamaized.net//images/wappen/head/33.png', aliases: ['schalke', 's04'] },
             { name: 'Hamburger SV', short: 'HSV', color: '#005CA9', crest: 'https://tmssl.akamaized.net//images/wappen/head/41.png', aliases: ['hsv', 'hamburger sv', 'hamburg'] },
             // Europa Top-Clubs
-            { name: 'Real Madrid', short: 'RMA', color: '#FEBE10', crest: 'https://tmssl.akamaized.net//images/wappen/head/418.png', aliases: ['real madrid', 'madrid'] },
-            { name: 'FC Barcelona', short: 'BAR', color: '#A50044', crest: 'https://tmssl.akamaized.net//images/wappen/head/131.png', aliases: ['barcelona', 'barca', 'barça'] },
-            { name: 'Atlético Madrid', short: 'ATM', color: '#CB3524', crest: 'https://tmssl.akamaized.net//images/wappen/head/13.png', aliases: ['atletico', 'atlético'] },
+            { name: 'Real Madrid', short: 'RMA', color: '#FEBE10', crest: 'https://tmssl.akamaized.net//images/wappen/head/418.png', aliases: ['real madrid', 'madrid', 'rma'] },
+            { name: 'FC Barcelona', short: 'BAR', color: '#A50044', crest: 'https://tmssl.akamaized.net//images/wappen/head/131.png', aliases: ['barcelona', 'barca', 'barça', 'bar'] },
+            { name: 'Atlético Madrid', short: 'ATM', color: '#CB3524', crest: 'https://tmssl.akamaized.net//images/wappen/head/13.png', aliases: ['atletico', 'atlético', 'atm'] },
             { name: 'Paris Saint-Germain', short: 'PSG', color: '#004170', crest: 'https://tmssl.akamaized.net//images/wappen/head/583.png', aliases: ['psg', 'paris'] },
-            { name: 'Inter Mailand', short: 'INT', color: '#010E80', crest: 'https://tmssl.akamaized.net//images/wappen/head/46.png', aliases: ['inter', 'inter mailand', 'inter milan'] },
-            { name: 'AC Mailand', short: 'ACM', color: '#FB090B', crest: 'https://tmssl.akamaized.net//images/wappen/head/5.png', aliases: ['ac milan', 'ac mailand', 'milan'] },
-            { name: 'Juventus', short: 'JUV', color: '#FFFFFF', crest: 'https://tmssl.akamaized.net//images/wappen/head/506.png', aliases: ['juventus', 'juve'] }
+            { name: 'Inter Mailand', short: 'INT', color: '#010E80', crest: 'https://tmssl.akamaized.net//images/wappen/head/46.png', aliases: ['inter', 'inter mailand', 'inter milan', 'int'] },
+            { name: 'AC Mailand', short: 'ACM', color: '#FB090B', crest: 'https://tmssl.akamaized.net//images/wappen/head/5.png', aliases: ['ac milan', 'ac mailand', 'milan', 'acm'] },
+            { name: 'Juventus', short: 'JUV', color: '#FFFFFF', crest: 'https://tmssl.akamaized.net//images/wappen/head/506.png', aliases: ['juventus', 'juve', 'juv'] }
         ];
 
         function detectFirstMentionedTeam(text) {
@@ -808,7 +808,8 @@
             let matchedClub = null;
 
             for (const club of FOOTBALL_CLUBS) {
-                for (const alias of club.aliases) {
+                const tokens = Array.from(new Set([club.short.toLowerCase(), ...club.aliases]));
+                for (const alias of tokens) {
                     const escaped = alias.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
                     const regex = new RegExp(`(^|[^a-zäöüß0-9])${escaped}([^a-zäöüß0-9]|$)`, 'i');
                     const match = regex.exec(source);
