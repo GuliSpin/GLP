@@ -604,7 +604,7 @@
                         </span>
                         <span class="text-[10px] font-mono text-moonlight/45">optional</span>
                     </label>
-                    <input type="text" id="exp-buyer" placeholder="Leer lassen, falls noch unbekannt (z.B. Warren, StubHub-Käufer...)"
+                    <input type="text" id="exp-buyer" placeholder="Leer lassen, falls noch unbekannt (z.B. StubHub-Käufer, Privat...)"
                         class="w-full bg-abyss border border-moonlight/20 rounded-xl px-3 py-2 text-xs font-semibold text-moonlight placeholder:text-moonlight/30 focus:border-spectral focus:outline-none">
                 </div>
 
@@ -1353,7 +1353,7 @@
                         d.x += d.vx;
                         d.y += d.vy;
                         if (d.y < -10) { d.y = h + 10; d.x = Math.random() * w; }
-                        if (d.x < -10) { d.x = w + 10; d.x = -10; }
+                        if (d.x < -10) { d.x = w + 10; }
                         if (d.x > w + 10) { d.x = -10; }
                         ctx.beginPath();
                         ctx.arc(d.x, d.y, d.r, 0, Math.PI * 2);
