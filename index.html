@@ -440,7 +440,7 @@
 
                 <div class="relative w-full sm:w-72">
                     <i class="ph-bold ph-magnifying-glass text-moonlight/40 absolute left-3.5 top-1/2 -translate-y-1/2 text-sm"></i>
-                    <input type="text" id="search-input" oninput="handleSearchInput()" placeholder="Event, Anbieter, Ticket suchen..."
+                    <input type="text" id="search-input" oninput="handleSearchInput()" placeholder="Event, Käufer, Anbieter suchen..."
                         class="w-full bg-abyss/90 border border-moonlight/15 rounded-full pl-9 pr-4 py-2 text-xs font-medium text-moonlight placeholder:text-moonlight/35 focus:outline-none focus:border-moon">
                 </div>
             </div>
@@ -594,6 +594,20 @@
                         </div>
                     </div>
                 </div>
+
+                <!-- Optionaler Käufer / Empfänger für Listed & Sold Tickets -->
+                <div>
+                    <label for="exp-buyer" class="flex items-center justify-between text-[11px] font-semibold text-moonlight/75 mb-1">
+                        <span class="flex items-center gap-1.5">
+                            <i class="ph-bold ph-user-circle text-spectral"></i>
+                            <span>Käufer / Empfänger</span>
+                        </span>
+                        <span class="text-[10px] font-mono text-moonlight/45">optional</span>
+                    </label>
+                    <input type="text" id="exp-buyer" placeholder="Leer lassen, falls noch unbekannt (z.B. Warren, StubHub-Käufer...)"
+                        class="w-full bg-abyss border border-moonlight/20 rounded-xl px-3 py-2 text-xs font-semibold text-moonlight placeholder:text-moonlight/30 focus:border-spectral focus:outline-none">
+                </div>
+
                 <div class="bg-abyss/90 border border-moonlight/10 text-moonlight rounded-xl px-3.5 py-2.5 font-mono text-xs flex flex-col sm:flex-row sm:items-center justify-between gap-1">
                     <span class="text-moonlight/60 text-[11px]">Berechnete Gewinnmarge (VK − EK):</span>
                     <span id="preview-margin" class="font-bold text-lagoon font-tabular">+0,00 € (0,0 %)</span>
@@ -1339,8 +1353,8 @@
                         d.x += d.vx;
                         d.y += d.vy;
                         if (d.y < -10) { d.y = h + 10; d.x = Math.random() * w; }
-                        if (d.x < -10) d.x = w + 10;
-                        if (d.x > w + 10) d.x = -10;
+                        if (d.x < -10) { d.x = w + 10; d.x = -10; }
+                        if (d.x > w + 10) { d.x = -10; }
                         ctx.beginPath();
                         ctx.arc(d.x, d.y, d.r, 0, Math.PI * 2);
                         ctx.fillStyle = d.color;
@@ -1628,7 +1642,7 @@
                 }
                 if (searchQuery && !isSecretWord) {
                     const detectedClub = detectFirstMentionedTeam(`${item.description || ''} ${item.vendor || ''}`);
-                    const hay = `${item.vendor || ''} ${item.description || ''} ${item.category || ''} ${item.paymentMethod || ''} ${detectedClub ? detectedClub.name + ' ' + detectedClub.short : ''}`.toLowerCase();
+                    const hay = `${item.vendor || ''} ${item.description || ''} ${item.buyer || ''} ${item.category || ''} ${item.paymentMethod || ''} ${detectedClub ? detectedClub.name + ' ' + detectedClub.short : ''}`.toLowerCase();
                     if (!hay.includes(searchQuery)) return false;
                 }
                 return true;
@@ -1764,6 +1778,7 @@
                 const qty = Math.max(1, Number(item.quantity) || 1);
                 const club = detectFirstMentionedTeam(`${item.description || ''} ${item.vendor || ''}`);
                 const clubImg = club ? `<img src="${club.crest}" alt="${escapeHtml(club.name)}" class="w-4 h-4 object-contain shrink-0">` : '';
+                const buyerTag = item.buyer ? `<span class="text-[10px] text-spectral font-semibold">(${escapeHtml(item.buyer)})</span>` : '';
                 const btn = document.createElement('button');
                 btn.type = 'button';
                 btn.onclick = () => openExpenseDrawerForSoldFromListed(item.id);
@@ -1772,6 +1787,7 @@
                     ${clubImg}
                     <span class="px-1.5 py-0.5 rounded-full bg-spectral/20 text-spectral font-mono text-[10px]">${qty}×</span>
                     <span class="truncate max-w-[180px]">${escapeHtml(item.description || item.vendor)}</span>
+                    ${buyerTag}
                     <span class="font-mono text-moonlight/65">${formatMoney(item.grossAmount)}</span>
                     <span class="text-lagoon font-bold flex items-center gap-0.5">→ Sold</span>
                 `;
@@ -1853,6 +1869,10 @@
                     ? `<span class="inline-block px-1.5 py-0.2 rounded bg-moon/20 border border-moon/35 text-moon font-mono text-[10px] font-bold ml-1" title="Ursprünglich in Britischen Pfund (£) erfasst">£ GBP</span>`
                     : '';
 
+                const buyerBadgeHtml = item.buyer
+                    ? `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-spectral/15 border border-spectral/30 text-spectral text-[10px] font-bold" title="Käufer / Empfänger"><i class="ph-bold ph-user"></i>${escapeHtml(item.buyer)}</span>`
+                    : '';
+
                 const teamCrestHtml = renderTeamCrestBadgeHtml(item, true);
 
                 const tr = document.createElement('tr');
@@ -1865,6 +1885,7 @@
                         <div class="font-bold text-xs sm:text-sm text-moonlight flex flex-wrap items-center gap-1.5">
                             <span>${escapeHtml(item.description || 'Ohne Beschreibung')}</span>
                             ${qty > 1 ? `<span class="px-2 py-0.5 rounded-full bg-mist text-moonlight font-mono text-[10px] font-bold">${qty}× (${formatMoney(unitGross)}/Stk.)</span>` : ''}
+                            ${buyerBadgeHtml}
                             ${origCurrBadge}
                         </div>
                         <div class="text-[11px] text-moonlight/50 mt-0.5">
@@ -1982,6 +2003,7 @@
             document.getElementById('exp-id').value = '';
             document.getElementById('exp-source-listed-id').value = '';
             document.getElementById('custom-vat-wrapper').classList.add('hidden');
+            document.getElementById('exp-buyer').value = '';
 
             if (editId) {
                 const item = expenses.find(e => e.id === editId);
@@ -2002,6 +2024,7 @@
                 document.getElementById('exp-amount').value = formatInputNumber(grossInEntryCurr);
                 document.getElementById('exp-cost-basis').value = costInEntryCurr > 0 ? formatInputNumber(costInEntryCurr) : '';
                 document.getElementById('exp-sale-price').value = grossInEntryCurr > 0 ? formatInputNumber(grossInEntryCurr) : '';
+                document.getElementById('exp-buyer').value = item.buyer || '';
 
                 const vatRate = Number(item.vatRate ?? 19);
                 if ([19, 7, 0].includes(vatRate)) {
@@ -2059,11 +2082,12 @@
             const catVal = document.getElementById('exp-category').value;
             const isListed = isListedCategory(catVal);
             const isSold = isSoldCategory(catVal);
+            const isDelivered = isDeliveredCategory(catVal);
 
             const marginBox = document.getElementById('ticket-margin-box');
             const listedPicker = document.getElementById('listed-picker-box');
 
-            if (isListed || isSold) {
+            if (isListed || isSold || isDelivered) {
                 marginBox.classList.remove('hidden');
             } else {
                 marginBox.classList.add('hidden');
@@ -2090,6 +2114,7 @@
             container.innerHTML = '';
             activeListed.forEach(item => {
                 const qty = Math.max(1, Number(item.quantity) || 1);
+                const buyerInfo = item.buyer ? ` · Käufer: ${escapeHtml(item.buyer)}` : '';
                 const btn = document.createElement('button');
                 btn.type = 'button';
                 btn.onclick = () => selectListedTicketForSold(item.id);
@@ -2097,7 +2122,7 @@
                 btn.innerHTML = `
                     <div class="truncate">
                         <div class="text-xs font-bold text-moonlight truncate">${qty}× ${escapeHtml(item.description || item.vendor)}</div>
-                        <div class="text-[10px] text-moonlight/55">EK: ${formatMoney(item.costBasis || 0)} · Gelistet: ${formatMoney(item.grossAmount)}</div>
+                        <div class="text-[10px] text-moonlight/55">EK: ${formatMoney(item.costBasis || 0)} · Gelistet: ${formatMoney(item.grossAmount)}${buyerInfo}</div>
                     </div>
                     <span class="shrink-0 px-2.5 py-1 rounded-full bg-lagoon text-abyss text-[10px] font-bold">Übernehmen</span>
                 `;
@@ -2122,6 +2147,7 @@
             document.getElementById('exp-amount').value = formatInputNumber(grossInEntry);
             document.getElementById('exp-sale-price').value = formatInputNumber(grossInEntry);
             document.getElementById('exp-cost-basis').value = costInEntry > 0 ? formatInputNumber(costInEntry) : '';
+            document.getElementById('exp-buyer').value = item.buyer || '';
             document.getElementById('exp-vendor').value = item.vendor || '';
             document.getElementById('exp-desc').value = item.description || '';
             document.getElementById('exp-payment').value = item.paymentMethod || 'Stripe / Auszahlung';
@@ -2275,12 +2301,17 @@
             const vatAmountEur = grossAmountEur - netAmountEur;
             const costBasisEur = convertToEur(costInEntryCurr, entryCurr);
 
+            const isTicketCat = isListedCategory(category) || isSoldCategory(category) || isDeliveredCategory(category);
+            const buyer = isTicketCat ? (document.getElementById('exp-buyer')?.value.trim() || '') : '';
             const vendor = document.getElementById('exp-vendor').value.trim();
             const paymentMethod = document.getElementById('exp-payment').value;
             const description = document.getElementById('exp-desc').value.trim();
             const hasReceipt = document.getElementById('exp-receipt').checked;
 
+            const existingItem = editId ? expenses.find(e => e.id === editId) : null;
+
             const record = {
+                ...(existingItem || {}),
                 id: editId || ('exp-' + Date.now() + '-' + Math.random().toString(36).substring(2, 6)),
                 category,
                 date,
@@ -2290,6 +2321,7 @@
                 vatAmount: vatAmountEur,
                 vatRate,
                 costBasis: costBasisEur,
+                buyer,
                 entryCurrency: entryCurr,
                 vendor,
                 paymentMethod,
@@ -2723,7 +2755,7 @@
                 <button type="button" onclick="closeCustomModal(); openExpenseDrawerForSoldFromListed('${item.id}')"
                     class="w-full text-left bg-vault hover:bg-lagoon/15 border border-moonlight/15 rounded-2xl p-3 flex items-center justify-between gap-2 transition-colors">
                     <div>
-                        <div class="text-xs font-bold text-moonlight">${Math.max(1, Number(item.quantity) || 1)}× ${escapeHtml(item.description || item.vendor)}</div>
+                        <div class="text-xs font-bold text-moonlight">${Math.max(1, Number(item.quantity) || 1)}× ${escapeHtml(item.description || item.vendor)}${item.buyer ? ` · <span class="text-spectral">${escapeHtml(item.buyer)}</span>` : ''}</div>
                         <div class="text-[11px] text-moonlight/55">EK: ${formatMoney(item.costBasis || 0)} · Listed: ${formatMoney(item.grossAmount)}</div>
                     </div>
                     <span class="px-3 py-1.5 rounded-full bg-lagoon text-abyss text-xs font-bold">Sold →</span>
@@ -2790,11 +2822,11 @@
                 showToast('Keine Daten zum Exportieren vorhanden.');
                 return;
             }
-            const headers = ['Datum', 'Kategorie', 'Team', 'Anzahl', 'Anbieter', 'Beschreibung', 'EK_EUR', 'Brutto_VK_EUR', 'Gewinnmarge_EUR', 'Originalwaehrung', 'Beleg'];
+            const headers = ['Datum', 'Kategorie', 'Team', 'Anzahl', 'Anbieter', 'Beschreibung', 'Kaeufer', 'EK_EUR', 'Brutto_VK_EUR', 'Gewinnmarge_EUR', 'Originalwaehrung', 'Beleg'];
             const rows = filtered.map(e => {
                 const gross = Number(e.grossAmount) || 0;
                 const cost = Number(e.costBasis) || 0;
-                const margin = isSoldCategory(e.category) ? (gross - cost) : 0;
+                const margin = (isSoldCategory(e.category) || isDeliveredCategory(e.category)) ? (gross - cost) : 0;
                 const club = detectFirstMentionedTeam(`${e.description || ''} ${e.vendor || ''}`);
                 return [
                     e.date,
@@ -2803,6 +2835,7 @@
                     Math.max(1, Number(e.quantity) || 1),
                     `"${(e.vendor || '').replace(/"/g, '""')}"`,
                     `"${(e.description || '').replace(/"/g, '""')}"`,
+                    `"${(e.buyer || '').replace(/"/g, '""')}"`,
                     cost.toFixed(2).replace('.', ','),
                     gross.toFixed(2).replace('.', ','),
                     margin.toFixed(2).replace('.', ','),
@@ -2824,7 +2857,7 @@
 
         function exportJSON() {
             const payload = {
-                version: 5,
+                version: 6,
                 brand: 'Goon Lagoon premium (GLP)',
                 exportedAt: new Date().toISOString(),
                 currencySettings,
