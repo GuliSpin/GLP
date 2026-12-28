@@ -4,6 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Goon Lagoon premium: Nocturne Vault & Ticket Ledger</title>
+    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 64 64%27%3E%3Crect width=%2764%27 height=%2764%27 rx=%2716%27 fill=%27%230E131F%27 stroke=%27%23E2B857%27 stroke-width=%273%27/%3E%3Ctext x=%2732%27 y=%2740%27 font-family=%27serif%27 font-size=%2722%27 font-weight=%27bold%27 fill=%27%23E2B857%27 text-anchor=%27middle%27%3EGLP%3C/text%3E%3C/svg%3E">
     <!-- Tailwind CSS -->
     <script src="https://cdn.tailwindcss.com"></script>
     <!-- Google Fonts: Cinzel, Bricolage Grotesque, Plus Jakarta Sans & JetBrains Mono -->
@@ -3834,7 +3835,7 @@
         function sanitizeFilePart(str, maxLen = 36) {
             return String(str || '')
                 .normalize('NFKD')
-                .replace(/[̀-ͯ]/g, '')
+                .replace(/[\u0300-\u036f]/g, '')
                 .replace(/[^a-zA-Z0-9_-]+/g, '_')
                 .replace(/^_+|_+$/g, '')
                 .slice(0, maxLen) || 'Buchung';
@@ -3964,8 +3965,7 @@
                     ].join(';');
                 });
 
-                const csvContent = '﻿' + [headers.join(';'), ...csvRows].join('
-');
+                const csvContent = '\uFEFF' + [headers.join(';'), ...csvRows].join('\n');
                 zip.file(`00_Buchungsjournal_${periodSlug}.csv`, csvContent);
 
                 const overallBal = sumSold - sumAusgaben;
@@ -3999,8 +3999,7 @@
                     summaryLines.push('');
                 }
 
-                zip.file(`00_Uebersicht_Steuerberater_${periodSlug}.txt`, summaryLines.join('
-'));
+                zip.file(`00_Uebersicht_Steuerberater_${periodSlug}.txt`, summaryLines.join('\n'));
 
                 const blob = await zip.generateAsync({ type: 'blob' });
                 const url = URL.createObjectURL(blob);
