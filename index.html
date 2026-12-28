@@ -12,6 +12,8 @@
     <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700;12..96,800&family=Cinzel:wght@600;700;800&family=JetBrains+Mono:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
     <!-- Phosphor Icons -->
     <script src="https://unpkg.com/@phosphor-icons/web"></script>
+    <!-- JSZip für 1-Klick Steuerberater-Export (.zip mit CSV + allen Belegen) -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
 
     <script>
         tailwind.config = {
@@ -334,6 +336,11 @@
             </div>
 
             <div class="flex flex-wrap items-center gap-2">
+                <button type="button" id="btn-export-stb-zip" onclick="exportSteuerberaterZip()" title="Komplettes Paket für den Steuerberater: CSV-Journal + alle Belege als ZIP-Datei"
+                    class="flex items-center gap-1.5 px-4 py-2 text-xs font-bold rounded-full bg-gradient-to-r from-lagoon/20 to-moon/20 hover:from-lagoon hover:to-lagoon text-moonlight hover:text-abyss border border-lagoon/45 shadow-xs transition-all">
+                    <i class="ph-bold ph-file-zip text-lagoon group-hover:text-abyss text-sm"></i>
+                    <span id="btn-export-stb-zip-label">Steuerberater-ZIP</span>
+                </button>
                 <button type="button" onclick="exportCSV()"
                     class="flex items-center gap-1.5 px-3.5 py-2 text-xs font-bold rounded-full bg-abyss/80 hover:bg-mist text-moonlight/85 border border-moonlight/10 transition-colors">
                     <i class="ph-bold ph-file-csv text-lagoon"></i>
@@ -742,14 +749,14 @@
                     </div>
                 </label>
 
-                <div class="pt-2.5 border-t border-moonlight/10 space-y-2">
+                <div class="pt-2.5 border-t border-moonlight/10 space-y-2.5">
                     <div class="flex items-center justify-between gap-2">
                         <span class="text-[11px] font-bold text-moonlight/80 flex items-center gap-1.5">
                             <i class="ph-bold ph-paperclip text-moon"></i>
-                            <span>Beleg-Datei anhängen (optional, PDF/JPG/PNG)</span>
+                            <span>Beleg-Datei anhängen (PDF bis 720 KB · Fotos automatisch komprimiert)</span>
                         </span>
                         <button type="button" id="drawer-open-vault-btn" onclick="openReceiptModalFromDrawer()"
-                            class="hidden text-[11px] font-bold text-spectral hover:underline flex items-center gap-1">
+                            class="hidden shrink-0 text-[11px] font-bold text-spectral hover:underline flex items-center gap-1">
                             <i class="ph-bold ph-receipt"></i>
                             <span>Beleg-Tresor / PDF</span>
                         </button>
@@ -759,15 +766,19 @@
                             <i class="ph-bold ph-file-check shrink-0"></i>
                             <span id="drawer-existing-receipt-name" class="truncate">Beleg hinterlegt</span>
                         </span>
-                        <a id="drawer-existing-receipt-link" href="#" target="_blank" rel="noopener"
-                            class="shrink-0 text-lagoon hover:underline font-bold">Öffnen</a>
+                        <button type="button" onclick="openReceiptModalFromDrawer()"
+                            class="shrink-0 text-lagoon hover:underline font-bold">Ansehen</button>
                     </div>
                     <label for="exp-receipt-file"
                         class="flex items-center justify-between gap-2 bg-abyss/80 hover:border-moon/50 border border-dashed border-moonlight/20 rounded-xl px-3 py-2 cursor-pointer transition-colors">
-                        <span id="drawer-receipt-file-label" class="text-[11px] text-moonlight/60 truncate">Datei auswählen (max. 10 MB)...</span>
+                        <span id="drawer-receipt-file-label" class="text-[11px] text-moonlight/60 truncate">PDF, JPG oder PNG auswählen...</span>
                         <span class="shrink-0 px-2.5 py-1 rounded-full bg-moon/15 text-moon text-[10px] font-bold">Durchsuchen</span>
                         <input type="file" id="exp-receipt-file" accept="image/png,image/jpeg,image/webp,application/pdf" class="hidden" onchange="onDrawerReceiptFilePicked(event)">
                     </label>
+                    <div>
+                        <input type="url" id="exp-receipt-external-url" placeholder="Optional: Externer Beleg-Link (z.B. Google Drive für sehr große PDFs)"
+                            class="w-full bg-abyss/80 border border-moonlight/15 rounded-xl px-3 py-2 text-[11px] text-moonlight placeholder:text-moonlight/35 focus:border-spectral focus:outline-none">
+                    </div>
                 </div>
             </div>
 
@@ -849,10 +860,10 @@
         </div>
     </div>
 
-    <!-- BELEG-VAULT MODAL (Upload, Vorschau & PDF-Eigenbeleg) -->
+    <!-- BELEG-VAULT MODAL (Firestore-Speicher, Vorschau, Download & PDF-Eigenbeleg) -->
     <div id="receipt-vault-modal" onclick="if(event.target === this) closeReceiptModal()"
         class="fixed inset-0 z-[90] bg-abyss/85 backdrop-blur-md hidden items-center justify-center p-4">
-        <div class="max-w-lg w-full bg-obsidian border border-moon/30 rounded-3xl p-6 shadow-float space-y-5 relative overflow-hidden">
+        <div class="max-w-lg w-full bg-obsidian border border-moon/30 rounded-3xl p-6 shadow-float space-y-5 relative overflow-hidden max-h-[92vh] overflow-y-auto">
             <div class="absolute -right-10 -top-10 w-36 h-36 rounded-full bg-moon/10 blur-2xl pointer-events-none"></div>
 
             <!-- Header -->
@@ -876,14 +887,21 @@
             <div id="rv-existing-box" class="hidden bg-abyss/80 border border-lagoon/30 rounded-2xl p-4 space-y-3 relative z-10">
                 <div class="flex items-center justify-between gap-2">
                     <div class="flex items-center gap-2 text-lagoon text-xs font-bold truncate min-w-0">
-                        <i class="ph-bold ph-check-circle text-base shrink-0"></i>
-                        <span id="rv-existing-name" class="truncate">Beleg hinterlegt</span>
+                        <i id="rv-existing-icon" class="ph-bold ph-check-circle text-base shrink-0"></i>
+                        <div class="min-w-0">
+                            <div id="rv-existing-name" class="truncate">Beleg hinterlegt</div>
+                            <div id="rv-existing-meta" class="text-[10px] font-mono text-moonlight/50"></div>
+                        </div>
                     </div>
-                    <div class="flex items-center gap-2 shrink-0">
-                        <a id="rv-existing-link" href="#" target="_blank" rel="noopener"
+                    <div class="flex items-center gap-1.5 shrink-0">
+                        <button type="button" id="rv-open-btn" onclick="openStoredReceiptInTab()"
                             class="px-3 py-1.5 rounded-full bg-lagoon/15 border border-lagoon/40 text-lagoon text-xs font-bold hover:bg-lagoon hover:text-abyss transition-all">
                             Öffnen
-                        </a>
+                        </button>
+                        <button type="button" id="rv-download-btn" onclick="downloadStoredReceipt()" title="Datei herunterladen"
+                            class="px-2.5 py-1.5 rounded-full bg-spectral/15 border border-spectral/35 text-spectral text-xs font-bold hover:bg-spectral hover:text-abyss transition-all">
+                            <i class="ph-bold ph-download-simple"></i>
+                        </button>
                         <button type="button" onclick="deleteReceiptFromEntry()"
                             class="px-2.5 py-1.5 rounded-full bg-crimson/15 border border-crimson/30 text-crimson text-xs font-bold hover:bg-crimson hover:text-white transition-all"
                             title="Beleg entfernen">
@@ -905,9 +923,22 @@
                     class="block border-2 border-dashed border-moonlight/20 hover:border-moon/60 bg-abyss/70 rounded-2xl p-5 text-center cursor-pointer transition-colors">
                     <i class="ph-bold ph-upload-simple text-2xl text-moon mb-1.5 block"></i>
                     <span class="text-xs font-bold text-moonlight block">Neuen Beleg hochladen oder hierher ziehen (PDF, JPG, PNG)</span>
-                    <span id="rv-selected-file" class="text-[11px] text-moonlight/50 mt-1 block">Keine Datei ausgewählt · max. 10 MB</span>
+                    <span id="rv-selected-file" class="text-[11px] text-moonlight/50 mt-1 block">PDF bis 720 KB · Fotos/Screenshots werden automatisch komprimiert</span>
                     <input type="file" id="rv-file-input" accept="image/png,image/jpeg,image/webp,application/pdf" class="hidden" onchange="onReceiptFilePicked(event)">
                 </label>
+
+                <!-- Optionaler Externer Link für sehr große Dateien (> 720 KB PDFs) -->
+                <div class="bg-vault/60 border border-moonlight/10 rounded-2xl p-3 space-y-1.5">
+                    <label for="rv-external-url" class="text-[11px] font-bold text-moonlight/75 flex items-center justify-between">
+                        <span class="flex items-center gap-1.5">
+                            <i class="ph-bold ph-link text-spectral"></i>
+                            <span>Optional: Externer Beleg-Link (z.B. Google Drive)</span>
+                        </span>
+                        <a id="rv-external-open-link" href="#" target="_blank" rel="noopener" class="hidden text-spectral hover:underline">Link öffnen ↗</a>
+                    </label>
+                    <input type="url" id="rv-external-url" placeholder="https://drive.google.com/..."
+                        class="w-full bg-abyss border border-moonlight/15 rounded-xl px-3 py-2 text-xs text-moonlight placeholder:text-moonlight/30 focus:border-spectral focus:outline-none">
+                </div>
 
                 <label class="flex items-center justify-between gap-3 bg-vault/70 border border-moonlight/10 rounded-2xl px-3.5 py-2.5 cursor-pointer">
                     <div class="flex items-center gap-2.5">
@@ -1013,8 +1044,7 @@
     <script type="module">
         import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
         import { getAuth, signInWithEmailAndPassword, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
-        import { getFirestore, doc, setDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
-        import { getStorage, ref as storageRefFn, uploadBytes, getDownloadURL, deleteObject } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-storage.js";
+        import { getFirestore, doc, getDoc, setDoc, deleteDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
 
         const USER_FIREBASE_CONFIG = {
             apiKey: "AIzaSyCCWVObbbDpUNaBYvF_DCkVffrK5ndtigI",
@@ -1029,7 +1059,6 @@
         const appId = typeof __app_id !== 'undefined' ? __app_id : 'glp-nocturne-vault';
         const LOCAL_STORAGE_KEY = 'glp_nocturne_vault_state_v1';
         let db = null;
-        let storage = null;
         let auth = null;
         let currentUser = null;
         let unsubscribeVault = null;
@@ -1299,7 +1328,6 @@
                 const app = initializeApp(firebaseConfig);
                 auth = getAuth(app);
                 db = getFirestore(app);
-                storage = getStorage(app);
 
                 const lockScreen = document.getElementById('auth-lock-screen');
 
@@ -1865,7 +1893,7 @@
                         return false;
                     }
                 }
-                if (filterMissingOnly && (item.hasReceipt || Boolean(item.receiptUrl))) {
+                if (filterMissingOnly && (item.hasReceipt || hasReceiptAttachment(item))) {
                     return false;
                 }
                 if (searchQuery && !isSecretWord) {
@@ -2034,7 +2062,7 @@
 
             subtitle.textContent = `${filteredExpenses.length} ${filteredExpenses.length === 1 ? 'Eintrag' : 'Einträge'} im ausgewählten Zeitraum`;
 
-            const missingCount = expenses.filter(e => !e.hasReceipt && !e.receiptUrl).length;
+            const missingCount = expenses.filter(e => !e.hasReceipt && !hasReceiptAttachment(e)).length;
             const missingBadge = document.getElementById('missing-count-badge');
             if (missingBadge) missingBadge.textContent = missingCount;
 
@@ -2138,16 +2166,16 @@
                         ${(isListed || isSoldOrDelivered) && cost > 0 ? `<div class="font-mono text-[10px] text-moonlight/50">EK: ${formatMoney(cost)}</div>` : `<div class="font-mono text-[10px] text-moonlight/45">Netto: ${formatMoney(item.netAmount)}</div>`}
                     </td>
                     <td class="py-3.5 px-4 text-center">
-                        <button type="button" onclick="openReceiptModal('${item.id}')" title="${item.receiptUrl ? 'Beleg ansehen / PDF drucken' : 'Beleg-Tresor öffnen (Upload / PDF)'}"
+                        <button type="button" onclick="openReceiptModal('${item.id}')" title="${hasReceiptAttachment(item) ? 'Beleg ansehen / herunterladen / PDF drucken' : 'Beleg-Tresor öffnen (Upload / PDF)'}"
                             class="inline-flex items-center justify-center gap-1 px-2.5 h-7 rounded-full text-[11px] font-bold transition-colors ${
-                                item.receiptUrl
+                                hasReceiptAttachment(item)
                                     ? 'bg-lagoon/20 text-lagoon border border-lagoon/45 hover:bg-lagoon hover:text-abyss'
                                     : (item.hasReceipt
                                         ? 'bg-moon/15 text-moon border border-moon/35 hover:bg-moon hover:text-abyss'
                                         : 'bg-crimson/15 text-crimson border border-crimson/30 hover:bg-crimson hover:text-white')
                             }">
-                            <i class="ph-bold ${item.receiptUrl ? 'ph-file-check' : (item.hasReceipt ? 'ph-check' : 'ph-warning')} text-xs"></i>
-                            <span class="hidden xl:inline">${item.receiptUrl ? 'Beleg' : (item.hasReceipt ? 'Ja' : 'Fehlt')}</span>
+                            <i class="ph-bold ${item.receiptDocId ? 'ph-file-check' : (item.receiptExternalUrl ? 'ph-link' : (item.hasReceipt ? 'ph-check' : 'ph-warning'))} text-xs"></i>
+                            <span class="hidden xl:inline">${item.receiptDocId ? 'Beleg' : (item.receiptExternalUrl ? 'Link' : (item.hasReceipt ? 'Ja' : 'Fehlt'))}</span>
                         </button>
                     </td>
                     <td class="py-3.5 px-4 sm:px-6 text-right whitespace-nowrap">
@@ -2243,7 +2271,9 @@
             const drawerFileInput = document.getElementById('exp-receipt-file');
             if (drawerFileInput) drawerFileInput.value = '';
             const drawerFileLabel = document.getElementById('drawer-receipt-file-label');
-            if (drawerFileLabel) drawerFileLabel.textContent = 'Datei auswählen (max. 10 MB)...';
+            if (drawerFileLabel) drawerFileLabel.textContent = 'PDF, JPG oder PNG auswählen...';
+            const drawerExtUrl = document.getElementById('exp-receipt-external-url');
+            if (drawerExtUrl) drawerExtUrl.value = '';
             const drawerExistingBox = document.getElementById('drawer-existing-receipt');
             if (drawerExistingBox) drawerExistingBox.classList.add('hidden');
             const drawerVaultBtn = document.getElementById('drawer-open-vault-btn');
@@ -2282,14 +2312,13 @@
                 document.getElementById('exp-vendor').value = item.vendor || '';
                 document.getElementById('exp-payment').value = item.paymentMethod || 'Firmenkreditkarte';
                 document.getElementById('exp-desc').value = item.description || '';
-                document.getElementById('exp-receipt').checked = Boolean(item.hasReceipt || item.receiptUrl);
+                document.getElementById('exp-receipt').checked = Boolean(item.hasReceipt || hasReceiptAttachment(item));
+                if (drawerExtUrl) drawerExtUrl.value = item.receiptExternalUrl || '';
                 if (drawerVaultBtn) drawerVaultBtn.classList.remove('hidden');
-                if (item.receiptUrl && drawerExistingBox) {
+                if (item.receiptDocId && drawerExistingBox) {
                     drawerExistingBox.classList.remove('hidden');
                     const nameEl = document.getElementById('drawer-existing-receipt-name');
-                    const linkEl = document.getElementById('drawer-existing-receipt-link');
                     if (nameEl) nameEl.textContent = item.receiptName || 'Beleg hinterlegt';
-                    if (linkEl) linkEl.href = item.receiptUrl;
                 }
 
                 setFormCurrency(entryCurr);
@@ -2561,17 +2590,19 @@
             const vendor = document.getElementById('exp-vendor').value.trim();
             const paymentMethod = document.getElementById('exp-payment').value;
             const description = document.getElementById('exp-desc').value.trim();
-            let hasReceipt = document.getElementById('exp-receipt').checked;
+            const hasReceiptChecked = document.getElementById('exp-receipt').checked;
+            const externalUrl = (document.getElementById('exp-receipt-external-url')?.value || '').trim();
 
             const existingItem = editId ? expenses.find(e => e.id === editId) : null;
             const sourceListedItem = (!editId && sourceListedId) ? expenses.find(e => e.id === sourceListedId) : null;
 
             const recordId = editId || ('exp-' + Date.now() + '-' + Math.random().toString(36).substring(2, 6));
-            const inheritedReceipt = (!existingItem && sourceListedItem && sourceListedItem.receiptUrl) ? {
-                receiptUrl: sourceListedItem.receiptUrl,
+            const inheritedReceipt = (!existingItem && sourceListedItem && hasReceiptAttachment(sourceListedItem)) ? {
+                receiptDocId: sourceListedItem.receiptDocId || '',
                 receiptName: sourceListedItem.receiptName || '',
-                receiptPath: sourceListedItem.receiptPath || '',
-                receiptType: sourceListedItem.receiptType || ''
+                receiptType: sourceListedItem.receiptType || '',
+                receiptSize: sourceListedItem.receiptSize || 0,
+                receiptExternalUrl: sourceListedItem.receiptExternalUrl || ''
             } : {};
 
             const record = {
@@ -2591,33 +2622,32 @@
                 vendor,
                 paymentMethod,
                 description,
-                hasReceipt: Boolean(hasReceipt || inheritedReceipt.receiptUrl || existingItem?.receiptUrl)
+                receiptExternalUrl: externalUrl || inheritedReceipt.receiptExternalUrl || '',
+                hasReceipt: Boolean(hasReceiptChecked || externalUrl || inheritedReceipt.receiptDocId || existingItem?.receiptDocId)
             };
 
-            // Falls im Drawer direkt ein Beleg ausgewählt wurde, jetzt hochladen
+            if (!record.receiptExternalUrl) delete record.receiptExternalUrl;
+
+            // Falls im Drawer direkt eine Beleg-Datei ausgewählt wurde, jetzt in Firestore speichern
             if (drawerPickedReceiptFile) {
-                if (!storage) {
-                    showToast('Firebase Storage nicht verfügbar — Buchung wird ohne Datei gespeichert.');
-                } else {
-                    try {
-                        if (submitBtn) {
-                            submitBtn.disabled = true;
-                            submitBtn.innerHTML = '<i class="ph-bold ph-spinner animate-spin"></i><span>Beleg wird hochgeladen...</span>';
-                        }
-                        const uploaded = await uploadReceiptFileToStorage(drawerPickedReceiptFile, recordId, record.receiptPath);
-                        record.receiptUrl = uploaded.url;
-                        record.receiptName = uploaded.name;
-                        record.receiptPath = uploaded.path;
-                        record.receiptType = uploaded.type;
-                        record.hasReceipt = true;
-                    } catch (err) {
-                        console.error('Drawer Beleg-Upload Fehler:', err);
-                        showToast('Beleg-Upload fehlgeschlagen (' + (err.code || err.message) + '). Buchung trotzdem gespeichert.');
-                    } finally {
-                        if (submitBtn) {
-                            submitBtn.disabled = false;
-                            submitBtn.innerHTML = origSubmitHtml;
-                        }
+                try {
+                    if (submitBtn) {
+                        submitBtn.disabled = true;
+                        submitBtn.innerHTML = '<i class="ph-bold ph-spinner animate-spin"></i><span>Beleg wird gespeichert...</span>';
+                    }
+                    const savedMeta = await saveReceiptFileToFirestore(drawerPickedReceiptFile, recordId, record.receiptDocId);
+                    record.receiptDocId = savedMeta.docId;
+                    record.receiptName = savedMeta.name;
+                    record.receiptType = savedMeta.mimeType;
+                    record.receiptSize = savedMeta.size;
+                    record.hasReceipt = true;
+                } catch (err) {
+                    console.error('Drawer Beleg-Upload Fehler:', err);
+                    showToast('Beleg-Fehler: ' + (err.message || err.code) + ' — Buchung trotzdem gespeichert.');
+                } finally {
+                    if (submitBtn) {
+                        submitBtn.disabled = false;
+                        submitBtn.innerHTML = origSubmitHtml;
                     }
                 }
                 drawerPickedReceiptFile = null;
@@ -2811,9 +2841,8 @@
 
         function deleteExpense(id) {
             const target = expenses.find(e => e.id === id);
-            if (target && target.receiptPath && storage) {
-                const oldRef = storageRefFn(storage, target.receiptPath);
-                deleteObject(oldRef).catch(() => {});
+            if (target && target.receiptDocId) {
+                deleteReceiptDocFromFirestore(target.receiptDocId).catch(() => {});
             }
             expenses = expenses.filter(e => e.id !== id);
             saveExpensesToStorage();
@@ -3121,12 +3150,15 @@
                 showToast('Keine Daten zum Exportieren vorhanden.');
                 return;
             }
-            const headers = ['Datum', 'Kategorie', 'Team', 'Anzahl', 'Anbieter', 'Beschreibung', 'Kaeufer', 'EK_EUR', 'Brutto_VK_EUR', 'Gewinnmarge_EUR', 'Originalwaehrung', 'Beleg', 'Beleg_Datei', 'Beleg_Link'];
+            const headers = ['Datum', 'Kategorie', 'Team', 'Anzahl', 'Anbieter', 'Beschreibung', 'Kaeufer', 'Zahlungsmittel', 'Netto_EUR', 'MwSt_Satz', 'MwSt_EUR', 'EK_EUR', 'Brutto_VK_EUR', 'Gewinnmarge_EUR', 'Originalwaehrung', 'Beleg', 'Beleg_Datei', 'Externer_Beleg_Link'];
             const rows = filtered.map(e => {
                 const gross = Number(e.grossAmount) || 0;
                 const cost = Number(e.costBasis) || 0;
                 const margin = (isSoldCategory(e.category) || isDeliveredCategory(e.category)) ? (gross - cost) : 0;
                 const club = detectFirstMentionedTeam(`${e.description || ''} ${e.vendor || ''}`);
+                const net = Number(e.netAmount) || 0;
+                const vat = Number(e.vatAmount) || 0;
+                const vatRate = Number(e.vatRate ?? 19);
                 return [
                     e.date,
                     `"${(e.category || '').replace(/"/g, '""')}"`,
@@ -3135,13 +3167,17 @@
                     `"${(e.vendor || '').replace(/"/g, '""')}"`,
                     `"${(e.description || '').replace(/"/g, '""')}"`,
                     `"${(e.buyer || '').replace(/"/g, '""')}"`,
+                    `"${(e.paymentMethod || '').replace(/"/g, '""')}"`,
+                    net.toFixed(2).replace('.', ','),
+                    `${vatRate}%`,
+                    vat.toFixed(2).replace('.', ','),
                     cost.toFixed(2).replace('.', ','),
                     gross.toFixed(2).replace('.', ','),
                     margin.toFixed(2).replace('.', ','),
                     e.entryCurrency || 'EUR',
-                    (e.hasReceipt || e.receiptUrl) ? 'Ja' : 'Nein',
+                    (e.hasReceipt || hasReceiptAttachment(e)) ? 'Ja' : 'Nein',
                     `"${(e.receiptName || '').replace(/"/g, '""')}"`,
-                    `"${(e.receiptUrl || '').replace(/"/g, '""')}"`
+                    `"${(e.receiptExternalUrl || '').replace(/"/g, '""')}"`
                 ].join(';');
             });
 
@@ -3233,33 +3269,195 @@
             }, 3400);
         }
 
-        // ==========================================
-        // BELEG-TRESOR (Firebase Storage + PDF-Eigenbeleg)
-        // ==========================================
+        // ============================================================
+        // BELEG-TRESOR (Firestore ohne Storage/Blaze) & STEUERBERATER-ZIP
+        // ============================================================
+        const MAX_PDF_BYTES = 720 * 1024;       // ~720 KB Rohdatei (~960 KB Base64 -> sicher unter 1 MB Firestore-Limit)
+        const MAX_DATAURL_CHARS = 960 * 1024;   // Sicherheitsgrenze für Firestore-Dokumente
+        const receiptDataCache = new Map();     // docId -> { dataUrl, name, mimeType, size }
+
         let activeReceiptId = null;
         let pickedReceiptFile = null;
         let drawerPickedReceiptFile = null;
 
-        async function uploadReceiptFileToStorage(file, entryId, previousStoragePath = '') {
-            if (!storage) throw new Error('Firebase Storage ist noch nicht initialisiert.');
-            const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, '_');
-            const storagePath = `belege/${activeVaultCode}/${entryId}/${Date.now()}_${safeName}`;
-            const fileRef = storageRefFn(storage, storagePath);
+        function hasReceiptAttachment(item) {
+            if (!item) return false;
+            return Boolean(item.receiptDocId || item.receiptExternalUrl);
+        }
 
-            await uploadBytes(fileRef, file);
-            const downloadUrl = await getDownloadURL(fileRef);
+        function getReceiptDocRef(docId) {
+            return doc(db, 'artifacts', appId, 'public', 'data', 'glp_vaults', docId);
+        }
 
-            if (previousStoragePath && previousStoragePath !== storagePath) {
-                const oldRef = storageRefFn(storage, previousStoragePath);
-                deleteObject(oldRef).catch(() => {});
+        function buildReceiptDocId(entryId) {
+            return `${activeVaultCode}__RCPT__${entryId}`;
+        }
+
+        function formatByteSize(bytes) {
+            const b = Number(bytes) || 0;
+            if (b < 1024) return `${b} B`;
+            if (b < 1024 * 1024) return `${(b / 1024).toFixed(0)} KB`;
+            return `${(b / (1024 * 1024)).toFixed(2).replace('.', ',')} MB`;
+        }
+
+        function readFileAsDataUrl(file) {
+            return new Promise((resolve, reject) => {
+                const reader = new FileReader();
+                reader.onload = () => resolve(reader.result);
+                reader.onerror = () => reject(new Error('Datei konnte nicht gelesen werden.'));
+                reader.readAsDataURL(file);
+            });
+        }
+
+        function compressImageToDataUrl(file, maxDim = 1800, quality = 0.82) {
+            return new Promise((resolve, reject) => {
+                const img = new Image();
+                const objUrl = URL.createObjectURL(file);
+                img.onload = () => {
+                    URL.revokeObjectURL(objUrl);
+                    let w = img.naturalWidth || img.width;
+                    let h = img.naturalHeight || img.height;
+                    if (w > maxDim || h > maxDim) {
+                        const scale = Math.min(maxDim / w, maxDim / h);
+                        w = Math.max(1, Math.round(w * scale));
+                        h = Math.max(1, Math.round(h * scale));
+                    }
+                    const canvas = document.createElement('canvas');
+                    canvas.width = w;
+                    canvas.height = h;
+                    const ctx = canvas.getContext('2d');
+                    ctx.fillStyle = '#FFFFFF';
+                    ctx.fillRect(0, 0, w, h);
+                    ctx.drawImage(img, 0, 0, w, h);
+                    const dataUrl = canvas.toDataURL('image/jpeg', quality);
+                    resolve(dataUrl);
+                };
+                img.onerror = () => {
+                    URL.revokeObjectURL(objUrl);
+                    reject(new Error('Bild konnte nicht verarbeitet werden.'));
+                };
+                img.src = objUrl;
+            });
+        }
+
+        async function prepareReceiptPayload(file) {
+            const isPdf = file.type === 'application/pdf' || /\.pdf$/i.test(file.name);
+            const isImage = file.type.startsWith('image/') || /\.(png|jpe?g|webp)$/i.test(file.name);
+
+            if (!isPdf && !isImage) {
+                throw new Error('Bitte nur PDF, JPG, PNG oder WebP hochladen.');
+            }
+
+            if (isPdf) {
+                if (file.size > MAX_PDF_BYTES) {
+                    throw new Error(`Diese PDF ist ${formatByteSize(file.size)} groß (Limit für Direkt-Upload: 720 KB). Tipp: PDF kurz komprimieren oder unten als Google-Drive-Link einfügen.`);
+                }
+                const dataUrl = await readFileAsDataUrl(file);
+                return {
+                    dataUrl,
+                    name: file.name,
+                    mimeType: 'application/pdf',
+                    size: file.size
+                };
+            }
+
+            // Bild automatisch komprimieren, damit auch große Handyfotos problemlos in Firestore passen
+            let dataUrl = await compressImageToDataUrl(file, 1800, 0.84);
+            if (dataUrl.length > MAX_DATAURL_CHARS) {
+                dataUrl = await compressImageToDataUrl(file, 1400, 0.72);
+            }
+            if (dataUrl.length > MAX_DATAURL_CHARS) {
+                dataUrl = await compressImageToDataUrl(file, 1100, 0.60);
+            }
+            if (dataUrl.length > MAX_DATAURL_CHARS) {
+                throw new Error('Das Bild ist selbst komprimiert zu groß. Bitte kleineres Foto wählen oder als Link hinterlegen.');
+            }
+
+            const approxBytes = Math.round((dataUrl.length * 3) / 4);
+            const baseName = file.name.replace(/\.[^.]+$/, '');
+            return {
+                dataUrl,
+                name: `${baseName}.jpg`,
+                mimeType: 'image/jpeg',
+                size: approxBytes
+            };
+        }
+
+        function dataUrlToBlob(dataUrl) {
+            const parts = String(dataUrl).split(',');
+            const mimeMatch = parts[0].match(/:(.*?);/);
+            const mime = mimeMatch ? mimeMatch[1] : 'application/octet-stream';
+            const binaryStr = atob(parts[1] || '');
+            const len = binaryStr.length;
+            const bytes = new Uint8Array(len);
+            for (let i = 0; i < len; i++) {
+                bytes[i] = binaryStr.charCodeAt(i);
+            }
+            return new Blob([bytes], { type: mime });
+        }
+
+        async function saveReceiptFileToFirestore(file, entryId, previousDocId = '') {
+            if (!db || !currentUser || currentUser.isAnonymous) {
+                throw new Error('Bitte zuerst anmelden (Cloud-Sync nicht verbunden).');
+            }
+            const prepared = await prepareReceiptPayload(file);
+            const docId = buildReceiptDocId(entryId);
+            const docRef = getReceiptDocRef(docId);
+
+            await setDoc(docRef, {
+                kind: 'glp_receipt',
+                vaultCode: activeVaultCode,
+                entryId,
+                name: prepared.name,
+                mimeType: prepared.mimeType,
+                size: prepared.size,
+                dataUrl: prepared.dataUrl,
+                updatedAt: new Date().toISOString()
+            });
+
+            receiptDataCache.set(docId, {
+                dataUrl: prepared.dataUrl,
+                name: prepared.name,
+                mimeType: prepared.mimeType,
+                size: prepared.size
+            });
+
+            if (previousDocId && previousDocId !== docId) {
+                deleteReceiptDocFromFirestore(previousDocId).catch(() => {});
             }
 
             return {
-                url: downloadUrl,
-                name: file.name,
-                path: storagePath,
-                type: file.type || ''
+                docId,
+                name: prepared.name,
+                mimeType: prepared.mimeType,
+                size: prepared.size
             };
+        }
+
+        async function loadReceiptDataFromFirestore(docId) {
+            if (!docId) return null;
+            if (receiptDataCache.has(docId)) {
+                return receiptDataCache.get(docId);
+            }
+            if (!db || !currentUser || currentUser.isAnonymous) return null;
+            const snap = await getDoc(getReceiptDocRef(docId));
+            if (!snap.exists()) return null;
+            const d = snap.data();
+            const payload = {
+                dataUrl: d.dataUrl || '',
+                name: d.name || 'Beleg',
+                mimeType: d.mimeType || 'application/octet-stream',
+                size: Number(d.size) || 0
+            };
+            receiptDataCache.set(docId, payload);
+            return payload;
+        }
+
+        async function deleteReceiptDocFromFirestore(docId) {
+            if (!docId) return;
+            receiptDataCache.delete(docId);
+            if (!db || !currentUser || currentUser.isAnonymous) return;
+            await deleteDoc(getReceiptDocRef(docId));
         }
 
         function onDrawerReceiptFilePicked(event) {
@@ -3267,18 +3465,19 @@
             const label = document.getElementById('drawer-receipt-file-label');
             if (!file) {
                 drawerPickedReceiptFile = null;
-                if (label) label.textContent = 'Datei auswählen (max. 10 MB)...';
+                if (label) label.textContent = 'PDF, JPG oder PNG auswählen...';
                 return;
             }
-            if (file.size > 10 * 1024 * 1024) {
-                showToast('Datei zu groß (max. 10 MB erlaubt).');
+            const isPdf = file.type === 'application/pdf' || /\.pdf$/i.test(file.name);
+            if (isPdf && file.size > MAX_PDF_BYTES) {
+                showToast(`PDF zu groß (${formatByteSize(file.size)}, Limit 720 KB) — bitte komprimieren oder externen Link nutzen.`);
                 event.target.value = '';
                 drawerPickedReceiptFile = null;
-                if (label) label.textContent = 'Datei auswählen (max. 10 MB)...';
+                if (label) label.textContent = 'PDF, JPG oder PNG auswählen...';
                 return;
             }
             drawerPickedReceiptFile = file;
-            if (label) label.textContent = `${file.name} (${(file.size / 1024).toFixed(0)} KB)`;
+            if (label) label.textContent = `${file.name} (${formatByteSize(file.size)})`;
             const receiptCheckbox = document.getElementById('exp-receipt');
             if (receiptCheckbox) receiptCheckbox.checked = true;
         }
@@ -3289,7 +3488,7 @@
             openReceiptModal(editId);
         }
 
-        function openReceiptModal(id) {
+        async function openReceiptModal(id) {
             const item = expenses.find(e => e.id === id);
             if (!item) return;
             activeReceiptId = id;
@@ -3297,16 +3496,29 @@
 
             const modal = document.getElementById('receipt-vault-modal');
             document.getElementById('rv-entry-title').textContent = `${formatDateGerman(item.date)} · ${item.description || item.vendor || 'Buchung'}`;
-            document.getElementById('rv-selected-file').textContent = 'Keine Datei ausgewählt · max. 10 MB';
+            document.getElementById('rv-selected-file').textContent = 'PDF bis 720 KB · Fotos/Screenshots werden automatisch komprimiert';
             document.getElementById('rv-file-input').value = '';
             document.getElementById('rv-status').className = 'hidden';
 
-            const toggle = document.getElementById('rv-has-receipt-toggle');
-            if (toggle) toggle.checked = Boolean(item.hasReceipt || item.receiptUrl);
+            const extInput = document.getElementById('rv-external-url');
+            const extLink = document.getElementById('rv-external-open-link');
+            if (extInput) extInput.value = item.receiptExternalUrl || '';
+            if (extLink) {
+                if (item.receiptExternalUrl) {
+                    extLink.href = item.receiptExternalUrl;
+                    extLink.classList.remove('hidden');
+                } else {
+                    extLink.classList.add('hidden');
+                }
+            }
 
-            updateExistingReceiptUI(item);
+            const toggle = document.getElementById('rv-has-receipt-toggle');
+            if (toggle) toggle.checked = Boolean(item.hasReceipt || hasReceiptAttachment(item));
+
             modal.classList.remove('hidden');
             modal.classList.add('flex');
+
+            await updateExistingReceiptUI(item);
         }
 
         function closeReceiptModal() {
@@ -3317,22 +3529,33 @@
             pickedReceiptFile = null;
         }
 
-        function updateExistingReceiptUI(item) {
+        async function updateExistingReceiptUI(item) {
             const box = document.getElementById('rv-existing-box');
             const nameEl = document.getElementById('rv-existing-name');
-            const linkEl = document.getElementById('rv-existing-link');
+            const metaEl = document.getElementById('rv-existing-meta');
+            const iconEl = document.getElementById('rv-existing-icon');
             const previewWrap = document.getElementById('rv-preview-wrap');
             const previewImg = document.getElementById('rv-preview-img');
 
-            if (item.receiptUrl) {
+            if (item.receiptDocId) {
                 box.classList.remove('hidden');
+                const isPdf = (item.receiptType === 'application/pdf') || /\.pdf$/i.test(item.receiptName || '');
                 nameEl.textContent = item.receiptName || 'Beleg hinterlegt';
-                linkEl.href = item.receiptUrl;
+                metaEl.textContent = `${isPdf ? 'PDF-Dokument' : 'Bild-Beleg'}${item.receiptSize ? ' · ' + formatByteSize(item.receiptSize) : ''} · In Cloud gespeichert`;
+                if (iconEl) iconEl.className = `ph-bold ${isPdf ? 'ph-file-pdf' : 'ph-image'} text-base shrink-0`;
 
-                const isImage = /\.(png|jpe?g|webp)$/i.test(item.receiptName || '') || (item.receiptType || '').startsWith('image/');
-                if (isImage) {
-                    previewImg.src = item.receiptUrl;
-                    previewWrap.classList.remove('hidden');
+                if (!isPdf) {
+                    try {
+                        const loaded = await loadReceiptDataFromFirestore(item.receiptDocId);
+                        if (loaded && loaded.dataUrl && activeReceiptId === item.id) {
+                            previewImg.src = loaded.dataUrl;
+                            previewWrap.classList.remove('hidden');
+                        } else {
+                            previewWrap.classList.add('hidden');
+                        }
+                    } catch (e) {
+                        previewWrap.classList.add('hidden');
+                    }
                 } else {
                     previewWrap.classList.add('hidden');
                 }
@@ -3342,28 +3565,74 @@
             }
         }
 
+        async function openStoredReceiptInTab() {
+            const item = expenses.find(e => e.id === activeReceiptId);
+            if (!item || !item.receiptDocId) return;
+            try {
+                showReceiptStatus('Lade Beleg aus dem Tresor...', 'info');
+                const loaded = await loadReceiptDataFromFirestore(item.receiptDocId);
+                if (!loaded || !loaded.dataUrl) {
+                    showReceiptStatus('Belegdatei nicht gefunden.', 'error');
+                    return;
+                }
+                const blob = dataUrlToBlob(loaded.dataUrl);
+                const blobUrl = URL.createObjectURL(blob);
+                window.open(blobUrl, '_blank', 'noopener');
+                document.getElementById('rv-status').className = 'hidden';
+                setTimeout(() => URL.revokeObjectURL(blobUrl), 60000);
+            } catch (err) {
+                showReceiptStatus('❌ Konnte Beleg nicht öffnen: ' + (err.message || err.code), 'error');
+            }
+        }
+
+        async function downloadStoredReceipt() {
+            const item = expenses.find(e => e.id === activeReceiptId);
+            if (!item || !item.receiptDocId) return;
+            try {
+                const loaded = await loadReceiptDataFromFirestore(item.receiptDocId);
+                if (!loaded || !loaded.dataUrl) {
+                    showReceiptStatus('Belegdatei nicht gefunden.', 'error');
+                    return;
+                }
+                const blob = dataUrlToBlob(loaded.dataUrl);
+                const blobUrl = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = blobUrl;
+                a.download = loaded.name || item.receiptName || 'Beleg';
+                a.click();
+                setTimeout(() => URL.revokeObjectURL(blobUrl), 5000);
+                showToast('Beleg heruntergeladen');
+            } catch (err) {
+                showReceiptStatus('❌ Download fehlgeschlagen: ' + (err.message || err.code), 'error');
+            }
+        }
+
         function setPickedReceiptFile(file) {
             const label = document.getElementById('rv-selected-file');
             if (!file) {
                 pickedReceiptFile = null;
-                label.textContent = 'Keine Datei ausgewählt · max. 10 MB';
+                label.textContent = 'PDF bis 720 KB · Fotos/Screenshots werden automatisch komprimiert';
                 return;
             }
-            if (file.size > 10 * 1024 * 1024) {
-                showReceiptStatus('Datei zu groß (max. 10 MB erlaubt).', 'error');
+            const isPdf = file.type === 'application/pdf' || /\.pdf$/i.test(file.name);
+            if (isPdf && file.size > MAX_PDF_BYTES) {
+                showReceiptStatus(`Diese PDF ist ${formatByteSize(file.size)} groß (Limit für Direkt-Upload: 720 KB). Bitte kurz komprimieren oder unten als externen Link einfügen.`, 'error');
                 pickedReceiptFile = null;
-                label.textContent = 'Keine Datei ausgewählt · max. 10 MB';
+                label.textContent = 'PDF bis 720 KB · Fotos/Screenshots werden automatisch komprimiert';
                 return;
             }
             pickedReceiptFile = file;
-            label.textContent = `${file.name} (${(file.size / 1024).toFixed(0)} KB)`;
+            label.textContent = `${file.name} (${formatByteSize(file.size)})`;
             document.getElementById('rv-status').className = 'hidden';
         }
 
         function onReceiptFilePicked(event) {
             const file = event.target.files?.[0];
-            if (file && file.size > 10 * 1024 * 1024) {
-                event.target.value = '';
+            if (file) {
+                const isPdf = file.type === 'application/pdf' || /\.pdf$/i.test(file.name);
+                if (isPdf && file.size > MAX_PDF_BYTES) {
+                    event.target.value = '';
+                }
             }
             setPickedReceiptFile(file || null);
         }
@@ -3404,61 +3673,74 @@
         async function saveReceiptToEntry() {
             const item = expenses.find(e => e.id === activeReceiptId);
             if (!item) return;
-            if (!pickedReceiptFile) {
-                showReceiptStatus('Bitte zuerst eine PDF- oder Bild-Datei auswählen.', 'error');
-                return;
-            }
-            if (!storage) {
-                showReceiptStatus('Firebase Storage ist noch nicht initialisiert.', 'error');
+
+            const extUrl = (document.getElementById('rv-external-url')?.value || '').trim();
+            const extChanged = extUrl !== (item.receiptExternalUrl || '');
+
+            if (!pickedReceiptFile && !extChanged) {
+                showReceiptStatus('Bitte wähle eine PDF-/Bild-Datei aus oder trage einen externen Link ein.', 'error');
                 return;
             }
 
             const btn = document.getElementById('rv-upload-btn');
             const origHtml = btn.innerHTML;
             btn.disabled = true;
-            btn.innerHTML = '<i class="ph-bold ph-spinner animate-spin text-sm"></i><span>Lädt hoch...</span>';
+            btn.innerHTML = '<i class="ph-bold ph-spinner animate-spin text-sm"></i><span>Speichere...</span>';
 
             try {
-                showReceiptStatus('Lade Beleg in Firebase Storage hoch...', 'info');
-                const uploaded = await uploadReceiptFileToStorage(pickedReceiptFile, item.id, item.receiptPath);
+                if (pickedReceiptFile) {
+                    showReceiptStatus('Speichere Beleg verschlüsselt im Cloud-Tresor...', 'info');
+                    const savedMeta = await saveReceiptFileToFirestore(pickedReceiptFile, item.id, item.receiptDocId);
+                    item.receiptDocId = savedMeta.docId;
+                    item.receiptName = savedMeta.name;
+                    item.receiptType = savedMeta.mimeType;
+                    item.receiptSize = savedMeta.size;
+                    item.hasReceipt = true;
+                }
 
-                item.receiptUrl = uploaded.url;
-                item.receiptName = uploaded.name;
-                item.receiptPath = uploaded.path;
-                item.receiptType = uploaded.type;
-                item.hasReceipt = true;
+                if (extUrl) {
+                    item.receiptExternalUrl = extUrl;
+                    item.hasReceipt = true;
+                } else {
+                    delete item.receiptExternalUrl;
+                }
+
+                const extLink = document.getElementById('rv-external-open-link');
+                if (extLink) {
+                    if (item.receiptExternalUrl) {
+                        extLink.href = item.receiptExternalUrl;
+                        extLink.classList.remove('hidden');
+                    } else {
+                        extLink.classList.add('hidden');
+                    }
+                }
 
                 const toggle = document.getElementById('rv-has-receipt-toggle');
-                if (toggle) toggle.checked = true;
+                if (toggle) toggle.checked = Boolean(item.hasReceipt);
 
                 saveExpensesToStorage();
                 renderApp();
-                updateExistingReceiptUI(item);
+                await updateExistingReceiptUI(item);
 
-                // Falls Drawer für denselben Eintrag offen ist, dort ebenfalls aktualisieren
                 if (document.getElementById('exp-id')?.value === item.id) {
                     const dBox = document.getElementById('drawer-existing-receipt');
                     const dName = document.getElementById('drawer-existing-receipt-name');
-                    const dLink = document.getElementById('drawer-existing-receipt-link');
-                    if (dBox) dBox.classList.remove('hidden');
-                    if (dName) dName.textContent = item.receiptName;
-                    if (dLink) dLink.href = item.receiptUrl;
+                    const dExt = document.getElementById('exp-receipt-external-url');
+                    if (dBox && item.receiptDocId) dBox.classList.remove('hidden');
+                    if (dName && item.receiptName) dName.textContent = item.receiptName;
+                    if (dExt) dExt.value = item.receiptExternalUrl || '';
                     const expReceiptCb = document.getElementById('exp-receipt');
-                    if (expReceiptCb) expReceiptCb.checked = true;
+                    if (expReceiptCb) expReceiptCb.checked = Boolean(item.hasReceipt);
                 }
 
                 pickedReceiptFile = null;
                 document.getElementById('rv-file-input').value = '';
-                document.getElementById('rv-selected-file').textContent = 'Keine Datei ausgewählt · max. 10 MB';
-                showReceiptStatus('✅ Beleg hochgeladen & im Tresor verknüpft!', 'success');
+                document.getElementById('rv-selected-file').textContent = 'PDF bis 720 KB · Fotos/Screenshots werden automatisch komprimiert';
+                showReceiptStatus('✅ Beleg erfolgreich im Tresor gespeichert!', 'success');
                 showToast('Beleg gespeichert');
             } catch (err) {
-                console.error('Upload-Fehler:', err);
-                let hint = err.message || err.code || 'Unbekannter Fehler';
-                if (err.code === 'storage/unauthorized') {
-                    hint = 'Keine Berechtigung in Firebase Storage. Bitte Storage-Regel „allow read, write: if request.auth != null;“ aktivieren.';
-                }
-                showReceiptStatus('❌ Upload fehlgeschlagen: ' + hint, 'error');
+                console.error('Beleg-Speicherfehler:', err);
+                showReceiptStatus('❌ ' + (err.message || err.code || 'Fehler beim Speichern'), 'error');
             } finally {
                 btn.disabled = false;
                 btn.innerHTML = origHtml;
@@ -3467,36 +3749,35 @@
 
         async function deleteReceiptFromEntry() {
             const item = expenses.find(e => e.id === activeReceiptId);
-            if (!item || !item.receiptUrl) return;
-            if (!confirm('Hinterlegten Beleg wirklich von dieser Buchung entfernen?')) return;
+            if (!item || !item.receiptDocId) return;
+            if (!confirm('Hinterlegte Beleg-Datei wirklich von dieser Buchung entfernen?')) return;
 
             try {
-                if (item.receiptPath && storage) {
-                    const fileRef = storageRefFn(storage, item.receiptPath);
-                    await deleteObject(fileRef).catch(() => {});
-                }
+                await deleteReceiptDocFromFirestore(item.receiptDocId);
             } catch (e) {}
 
-            delete item.receiptUrl;
+            delete item.receiptDocId;
             delete item.receiptName;
-            delete item.receiptPath;
             delete item.receiptType;
-            item.hasReceipt = false;
+            delete item.receiptSize;
+            if (!item.receiptExternalUrl) {
+                item.hasReceipt = false;
+            }
 
             const toggle = document.getElementById('rv-has-receipt-toggle');
-            if (toggle) toggle.checked = false;
+            if (toggle) toggle.checked = Boolean(item.hasReceipt);
 
             if (document.getElementById('exp-id')?.value === item.id) {
                 const dBox = document.getElementById('drawer-existing-receipt');
                 if (dBox) dBox.classList.add('hidden');
                 const expReceiptCb = document.getElementById('exp-receipt');
-                if (expReceiptCb) expReceiptCb.checked = false;
+                if (expReceiptCb) expReceiptCb.checked = Boolean(item.hasReceipt);
             }
 
             saveExpensesToStorage();
             renderApp();
-            updateExistingReceiptUI(item);
-            showReceiptStatus('Beleg entfernt.', 'info');
+            await updateExistingReceiptUI(item);
+            showReceiptStatus('Beleg-Datei entfernt.', 'info');
             showToast('Beleg gelöscht');
         }
 
@@ -3548,6 +3829,195 @@
             document.getElementById('pr-print-date').textContent = new Date().toLocaleDateString('de-DE');
 
             window.print();
+        }
+
+        function sanitizeFilePart(str, maxLen = 36) {
+            return String(str || '')
+                .normalize('NFKD')
+                .replace(/[̀-ͯ]/g, '')
+                .replace(/[^a-zA-Z0-9_-]+/g, '_')
+                .replace(/^_+|_+$/g, '')
+                .slice(0, maxLen) || 'Buchung';
+        }
+
+        async function exportSteuerberaterZip() {
+            const filtered = getFilteredExpenses();
+            if (filtered.length === 0) {
+                showToast('Keine Buchungen im gewählten Zeitraum zum Exportieren.');
+                return;
+            }
+            if (typeof JSZip === 'undefined') {
+                showToast('ZIP-Bibliothek noch nicht geladen. Bitte Seite kurz neu laden.');
+                return;
+            }
+
+            const btn = document.getElementById('btn-export-stb-zip');
+            const label = document.getElementById('btn-export-stb-zip-label');
+            const origLabel = label ? label.textContent : 'Steuerberater-ZIP';
+            if (btn) btn.disabled = true;
+            if (label) label.textContent = 'Packe ZIP...';
+
+            try {
+                const zip = new JSZip();
+                const belegeFolder = zip.folder('Belege');
+
+                const monthVal = document.getElementById('filter-month')?.value || 'ALL';
+                const periodSlug = monthVal === 'ALL' ? `Alle-Zeitraeume_${new Date().toISOString().split('T')[0]}` : monthVal;
+
+                // Alle Belegdateien parallel aus Firestore laden
+                const receiptMap = new Map();
+                const itemsWithDocs = filtered.filter(e => Boolean(e.receiptDocId));
+                let loadedFilesCount = 0;
+
+                await Promise.all(itemsWithDocs.map(async (item) => {
+                    try {
+                        const loaded = await loadReceiptDataFromFirestore(item.receiptDocId);
+                        if (loaded && loaded.dataUrl) {
+                            receiptMap.set(item.id, loaded);
+                        }
+                    } catch (err) {
+                        console.error('Fehler beim Laden eines Belegs für ZIP:', item.id, err);
+                    }
+                }));
+
+                const headers = [
+                    'Beleg_Nr', 'Datum', 'Kategorie', 'Team', 'Anzahl', 'Anbieter',
+                    'Beschreibung', 'Kaeufer', 'Zahlungsmittel', 'Netto_EUR', 'MwSt_Satz',
+                    'MwSt_EUR', 'EK_EUR', 'Brutto_VK_EUR', 'Gewinnmarge_EUR',
+                    'Originalwaehrung', 'Beleg_Status', 'Beleg_Dateiname_im_ZIP', 'Externer_Beleg_Link'
+                ];
+
+                let sumAusgaben = 0;
+                let sumSold = 0;
+                let sumSoldMargin = 0;
+                let countExternalOnly = 0;
+                const missingList = [];
+
+                const csvRows = filtered.map((e, idx) => {
+                    const belegNr = `B${String(idx + 1).padStart(3, '0')}`;
+                    const gross = Number(e.grossAmount) || 0;
+                    const cost = Number(e.costBasis) || 0;
+                    const net = Number(e.netAmount) || 0;
+                    const vat = Number(e.vatAmount) || 0;
+                    const vatRate = Number(e.vatRate ?? 19);
+                    const isSoldOrDel = isSoldCategory(e.category) || isDeliveredCategory(e.category) || Boolean(e.delivered);
+                    const margin = isSoldOrDel ? (gross - cost) : 0;
+
+                    if (isListedCategory(e.category)) {
+                        sumAusgaben += cost;
+                    } else if (isSoldOrDel) {
+                        sumSold += gross;
+                        sumAusgaben += cost;
+                        sumSoldMargin += (gross - cost);
+                    } else {
+                        sumAusgaben += gross;
+                    }
+
+                    const club = detectFirstMentionedTeam(`${e.description || ''} ${e.vendor || ''}`);
+                    const loaded = receiptMap.get(e.id);
+                    let zipFileName = '';
+                    let statusLabel = 'FEHLT';
+
+                    if (loaded && loaded.dataUrl) {
+                        const origName = loaded.name || e.receiptName || 'Beleg.pdf';
+                        const extMatch = origName.match(/\.([a-zA-Z0-9]+)$/);
+                        const ext = extMatch ? extMatch[1].toLowerCase() : (loaded.mimeType === 'application/pdf' ? 'pdf' : 'jpg');
+                        const safeDate = (e.date || 'Datum').replace(/[^0-9-]/g, '');
+                        const safeDesc = sanitizeFilePart(e.description || e.vendor || 'Beleg', 32);
+                        zipFileName = `${belegNr}_${safeDate}_${safeDesc}.${ext}`;
+
+                        const base64Body = String(loaded.dataUrl).split(',')[1] || '';
+                        belegeFolder.file(zipFileName, base64Body, { base64: true });
+                        loadedFilesCount++;
+                        statusLabel = 'Datei im ZIP';
+                    } else if (e.receiptExternalUrl) {
+                        countExternalOnly++;
+                        statusLabel = 'Externer Link';
+                    } else if (e.hasReceipt) {
+                        statusLabel = 'Markiert (ohne Datei)';
+                        missingList.push(`${belegNr} | ${formatDateGerman(e.date)} | ${e.description || e.vendor} (${formatMoney(gross, 'EUR')}) — nur markiert, keine Datei hochgeladen`);
+                    } else {
+                        statusLabel = 'FEHLT';
+                        missingList.push(`${belegNr} | ${formatDateGerman(e.date)} | ${e.description || e.vendor} (${formatMoney(gross, 'EUR')}) — Beleg fehlt`);
+                    }
+
+                    return [
+                        belegNr,
+                        e.date || '',
+                        `"${(e.category || '').replace(/"/g, '""')}"`,
+                        `"${(club ? club.name : '').replace(/"/g, '""')}"`,
+                        Math.max(1, Number(e.quantity) || 1),
+                        `"${(e.vendor || '').replace(/"/g, '""')}"`,
+                        `"${(e.description || '').replace(/"/g, '""')}"`,
+                        `"${(e.buyer || '').replace(/"/g, '""')}"`,
+                        `"${(e.paymentMethod || '').replace(/"/g, '""')}"`,
+                        net.toFixed(2).replace('.', ','),
+                        `${vatRate}%`,
+                        vat.toFixed(2).replace('.', ','),
+                        cost.toFixed(2).replace('.', ','),
+                        gross.toFixed(2).replace('.', ','),
+                        margin.toFixed(2).replace('.', ','),
+                        e.entryCurrency || 'EUR',
+                        `"${statusLabel}"`,
+                        `"${zipFileName ? 'Belege/' + zipFileName : ''}"`,
+                        `"${(e.receiptExternalUrl || '').replace(/"/g, '""')}"`
+                    ].join(';');
+                });
+
+                const csvContent = '﻿' + [headers.join(';'), ...csvRows].join('
+');
+                zip.file(`00_Buchungsjournal_${periodSlug}.csv`, csvContent);
+
+                const overallBal = sumSold - sumAusgaben;
+                const summaryLines = [
+                    '============================================================',
+                    'GOON LAGOON PREMIUM — STEUERBERATER-EXPORTPAKET',
+                    '============================================================',
+                    `Zeitraum:              ${monthVal === 'ALL' ? 'Alle Zeiträume' : monthVal}`,
+                    `Exportiert am:         ${new Date().toLocaleString('de-DE')}`,
+                    `Anzahl Buchungen:      ${filtered.length}`,
+                    `Belege im Ordner:      ${loadedFilesCount} Dateien (Ordner "Belege/")`,
+                    `Externe Beleg-Links:   ${countExternalOnly} (in CSV-Spalte "Externer_Beleg_Link")`,
+                    `Ohne Datei-Anhang:     ${missingList.length}`,
+                    '',
+                    '--- KENNZAHLEN (in EUR) ------------------------------------',
+                    `Ausgaben (Memberships & Ticket-EK): ${formatMoney(sumAusgaben, 'EUR')}`,
+                    `Einnahmen (Sold & Delivered):       ${formatMoney(sumSold, 'EUR')}`,
+                    `Ticket-Gewinnmarge (VK - EK):       ${sumSoldMargin >= 0 ? '+' : ''}${formatMoney(sumSoldMargin, 'EUR')}`,
+                    `Gesamtbilanz (Einnahmen - Ausg.):   ${overallBal >= 0 ? '+' : ''}${formatMoney(overallBal, 'EUR')}`,
+                    '',
+                    '--- HINWEIS ZUR ZUORDNUNG ----------------------------------',
+                    'Jede Zeile in der CSV beginnt mit einer eindeutigen Beleg_Nr',
+                    '(B001, B002, ...). Die passende Belegdatei im Ordner "Belege/"',
+                    'beginnt exakt mit derselben Nummer.',
+                    ''
+                ];
+
+                if (missingList.length > 0) {
+                    summaryLines.push('--- BUCHUNGEN OHNE DATEI-ANHANG ----------------------------');
+                    missingList.forEach(line => summaryLines.push('• ' + line));
+                    summaryLines.push('');
+                }
+
+                zip.file(`00_Uebersicht_Steuerberater_${periodSlug}.txt`, summaryLines.join('
+'));
+
+                const blob = await zip.generateAsync({ type: 'blob' });
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = `Steuerberater-Paket_GLP_${periodSlug}.zip`;
+                a.click();
+                setTimeout(() => URL.revokeObjectURL(url), 10000);
+
+                showToast(`Steuerberater-ZIP erstellt (${filtered.length} Buchungen, ${loadedFilesCount} Belege)`);
+            } catch (err) {
+                console.error('Steuerberater-ZIP Fehler:', err);
+                showToast('Fehler beim Erstellen der ZIP-Datei: ' + (err.message || err));
+            } finally {
+                if (btn) btn.disabled = false;
+                if (label) label.textContent = origLabel;
+            }
         }
 
         function initApp() {
@@ -3612,9 +4082,12 @@
             toggleReceiptFlagInModal,
             saveReceiptToEntry,
             deleteReceiptFromEntry,
+            openStoredReceiptInTab,
+            downloadStoredReceipt,
             printEntryReceipt,
             onDrawerReceiptFilePicked,
-            openReceiptModalFromDrawer
+            openReceiptModalFromDrawer,
+            exportSteuerberaterZip
         });
 
         if (document.readyState === 'loading') {
