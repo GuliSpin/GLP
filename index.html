@@ -127,6 +127,40 @@
         ::-webkit-scrollbar-thumb:hover {
             background: rgba(226, 184, 87, 0.45);
         }
+
+        /* Beleg-Druckansicht (DIN A4, hell auf weiß für Buchhaltung / Steuerberater) */
+        #print-receipt {
+            display: none;
+        }
+        @page {
+            margin: 15mm;
+        }
+        @media print {
+            body {
+                background: #ffffff !important;
+                background-image: none !important;
+                color: #0f172a !important;
+                filter: none !important;
+            }
+            body * {
+                visibility: hidden;
+            }
+            #print-receipt, #print-receipt * {
+                visibility: visible;
+            }
+            #print-receipt {
+                display: block !important;
+                position: absolute;
+                left: 0;
+                top: 0;
+                width: 100%;
+                padding: 20px;
+                background: #ffffff !important;
+                color: #0f172a !important;
+                font-family: 'Plus Jakarta Sans', Arial, sans-serif;
+                box-sizing: border-box;
+            }
+        }
     </style>
 </head>
 <body class="min-h-screen flex flex-col selection:bg-moon selection:text-abyss relative">
@@ -699,20 +733,50 @@
                 <div id="form-team-preview" class="hidden mt-2 flex items-center gap-2 text-[11px] font-bold text-moonlight/80 bg-vault/80 border border-moonlight/10 rounded-xl px-3 py-1.5"></div>
             </div>
 
-            <label class="flex items-center gap-3 bg-vault/70 border border-moonlight/10 rounded-2xl p-3.5 cursor-pointer">
-                <input type="checkbox" id="exp-receipt" checked class="w-4 h-4 accent-moon rounded">
-                <div>
-                    <span class="block text-xs font-bold text-moonlight">Rechnung / Beleg liegt digital vor</span>
-                    <span class="block text-[11px] text-moonlight/55">Für Buchhaltung & Vorsteuerabzug markieren</span>
+            <div class="bg-vault/70 border border-moonlight/10 rounded-2xl p-3.5 space-y-3">
+                <label class="flex items-center gap-3 cursor-pointer">
+                    <input type="checkbox" id="exp-receipt" checked class="w-4 h-4 accent-moon rounded">
+                    <div>
+                        <span class="block text-xs font-bold text-moonlight">Rechnung / Beleg liegt digital vor</span>
+                        <span class="block text-[11px] text-moonlight/55">Für Buchhaltung & Vorsteuerabzug markieren</span>
+                    </div>
+                </label>
+
+                <div class="pt-2.5 border-t border-moonlight/10 space-y-2">
+                    <div class="flex items-center justify-between gap-2">
+                        <span class="text-[11px] font-bold text-moonlight/80 flex items-center gap-1.5">
+                            <i class="ph-bold ph-paperclip text-moon"></i>
+                            <span>Beleg-Datei anhängen (optional, PDF/JPG/PNG)</span>
+                        </span>
+                        <button type="button" id="drawer-open-vault-btn" onclick="openReceiptModalFromDrawer()"
+                            class="hidden text-[11px] font-bold text-spectral hover:underline flex items-center gap-1">
+                            <i class="ph-bold ph-receipt"></i>
+                            <span>Beleg-Tresor / PDF</span>
+                        </button>
+                    </div>
+                    <div id="drawer-existing-receipt" class="hidden flex items-center justify-between gap-2 bg-abyss/80 border border-lagoon/30 rounded-xl px-3 py-2 text-[11px]">
+                        <span class="text-lagoon font-bold truncate flex items-center gap-1.5">
+                            <i class="ph-bold ph-file-check shrink-0"></i>
+                            <span id="drawer-existing-receipt-name" class="truncate">Beleg hinterlegt</span>
+                        </span>
+                        <a id="drawer-existing-receipt-link" href="#" target="_blank" rel="noopener"
+                            class="shrink-0 text-lagoon hover:underline font-bold">Öffnen</a>
+                    </div>
+                    <label for="exp-receipt-file"
+                        class="flex items-center justify-between gap-2 bg-abyss/80 hover:border-moon/50 border border-dashed border-moonlight/20 rounded-xl px-3 py-2 cursor-pointer transition-colors">
+                        <span id="drawer-receipt-file-label" class="text-[11px] text-moonlight/60 truncate">Datei auswählen (max. 10 MB)...</span>
+                        <span class="shrink-0 px-2.5 py-1 rounded-full bg-moon/15 text-moon text-[10px] font-bold">Durchsuchen</span>
+                        <input type="file" id="exp-receipt-file" accept="image/png,image/jpeg,image/webp,application/pdf" class="hidden" onchange="onDrawerReceiptFilePicked(event)">
+                    </label>
                 </div>
-            </label>
+            </div>
 
             <div class="pt-2 flex items-center justify-end gap-3">
                 <button type="button" onclick="closeExpenseDrawer()"
                     class="px-5 py-3 rounded-full border border-moonlight/20 text-xs font-bold text-moonlight/80 hover:bg-mist">
                     Abbrechen
                 </button>
-                <button type="submit"
+                <button type="submit" id="exp-submit-btn"
                     class="px-6 py-3 rounded-full bg-moon text-abyss text-xs font-bold hover:brightness-110 shadow-glowMoon flex items-center gap-2">
                     <i class="ph-bold ph-check"></i>
                     <span>Buchung speichern</span>
@@ -785,10 +849,172 @@
         </div>
     </div>
 
+    <!-- BELEG-VAULT MODAL (Upload, Vorschau & PDF-Eigenbeleg) -->
+    <div id="receipt-vault-modal" onclick="if(event.target === this) closeReceiptModal()"
+        class="fixed inset-0 z-[90] bg-abyss/85 backdrop-blur-md hidden items-center justify-center p-4">
+        <div class="max-w-lg w-full bg-obsidian border border-moon/30 rounded-3xl p-6 shadow-float space-y-5 relative overflow-hidden">
+            <div class="absolute -right-10 -top-10 w-36 h-36 rounded-full bg-moon/10 blur-2xl pointer-events-none"></div>
+
+            <!-- Header -->
+            <div class="flex items-start justify-between gap-3 relative z-10">
+                <div class="flex items-center gap-2.5 min-w-0">
+                    <span class="w-9 h-9 rounded-2xl bg-moon/15 border border-moon/30 text-moon flex items-center justify-center shrink-0">
+                        <i class="ph-bold ph-receipt text-lg"></i>
+                    </span>
+                    <div class="min-w-0">
+                        <h3 class="font-display font-bold text-lg text-moonlight">Beleg-Tresor</h3>
+                        <p id="rv-entry-title" class="text-xs text-moonlight/55 truncate">Buchung auswählen...</p>
+                    </div>
+                </div>
+                <button type="button" onclick="closeReceiptModal()"
+                    class="w-8 h-8 rounded-full bg-abyss border border-moonlight/15 text-moonlight/70 hover:text-moon hover:border-moon/50 flex items-center justify-center transition-colors shrink-0">
+                    <i class="ph-bold ph-x"></i>
+                </button>
+            </div>
+
+            <!-- Vorhandener Beleg -->
+            <div id="rv-existing-box" class="hidden bg-abyss/80 border border-lagoon/30 rounded-2xl p-4 space-y-3 relative z-10">
+                <div class="flex items-center justify-between gap-2">
+                    <div class="flex items-center gap-2 text-lagoon text-xs font-bold truncate min-w-0">
+                        <i class="ph-bold ph-check-circle text-base shrink-0"></i>
+                        <span id="rv-existing-name" class="truncate">Beleg hinterlegt</span>
+                    </div>
+                    <div class="flex items-center gap-2 shrink-0">
+                        <a id="rv-existing-link" href="#" target="_blank" rel="noopener"
+                            class="px-3 py-1.5 rounded-full bg-lagoon/15 border border-lagoon/40 text-lagoon text-xs font-bold hover:bg-lagoon hover:text-abyss transition-all">
+                            Öffnen
+                        </a>
+                        <button type="button" onclick="deleteReceiptFromEntry()"
+                            class="px-2.5 py-1.5 rounded-full bg-crimson/15 border border-crimson/30 text-crimson text-xs font-bold hover:bg-crimson hover:text-white transition-all"
+                            title="Beleg entfernen">
+                            <i class="ph-bold ph-trash"></i>
+                        </button>
+                    </div>
+                </div>
+                <div id="rv-preview-wrap" class="hidden rounded-xl overflow-hidden border border-moonlight/10 max-h-52 bg-obsidian flex items-center justify-center">
+                    <img id="rv-preview-img" src="" alt="Belegvorschau" class="max-h-52 object-contain">
+                </div>
+            </div>
+
+            <!-- Upload Zone -->
+            <div class="space-y-3 relative z-10">
+                <label id="rv-dropzone" for="rv-file-input"
+                    ondragover="event.preventDefault(); this.classList.add('border-moon', 'bg-moon/5');"
+                    ondragleave="this.classList.remove('border-moon', 'bg-moon/5');"
+                    ondrop="handleReceiptDrop(event)"
+                    class="block border-2 border-dashed border-moonlight/20 hover:border-moon/60 bg-abyss/70 rounded-2xl p-5 text-center cursor-pointer transition-colors">
+                    <i class="ph-bold ph-upload-simple text-2xl text-moon mb-1.5 block"></i>
+                    <span class="text-xs font-bold text-moonlight block">Neuen Beleg hochladen oder hierher ziehen (PDF, JPG, PNG)</span>
+                    <span id="rv-selected-file" class="text-[11px] text-moonlight/50 mt-1 block">Keine Datei ausgewählt · max. 10 MB</span>
+                    <input type="file" id="rv-file-input" accept="image/png,image/jpeg,image/webp,application/pdf" class="hidden" onchange="onReceiptFilePicked(event)">
+                </label>
+
+                <label class="flex items-center justify-between gap-3 bg-vault/70 border border-moonlight/10 rounded-2xl px-3.5 py-2.5 cursor-pointer">
+                    <div class="flex items-center gap-2.5">
+                        <input type="checkbox" id="rv-has-receipt-toggle" onchange="toggleReceiptFlagInModal()" class="w-4 h-4 accent-moon rounded">
+                        <span class="text-xs font-bold text-moonlight/90">Beleg vorhanden (auch ohne Datei-Upload markieren)</span>
+                    </div>
+                </label>
+
+                <div id="rv-status" class="hidden text-xs font-semibold rounded-xl px-3.5 py-2.5"></div>
+            </div>
+
+            <!-- Aktions-Buttons -->
+            <div class="flex flex-wrap items-center justify-between gap-2.5 pt-2 border-t border-moonlight/10 relative z-10">
+                <button type="button" onclick="printEntryReceipt()"
+                    class="flex items-center gap-1.5 px-4 py-2.5 rounded-full bg-vault border border-spectral/40 text-spectral text-xs font-bold hover:bg-spectral hover:text-abyss transition-all">
+                    <i class="ph-bold ph-printer text-sm"></i>
+                    <span>Eigenbeleg / PDF</span>
+                </button>
+                <div class="flex items-center gap-2">
+                    <button type="button" onclick="closeReceiptModal()"
+                        class="px-4 py-2.5 rounded-full bg-abyss border border-moonlight/15 text-moonlight/75 text-xs font-bold hover:text-moonlight">
+                        Schließen
+                    </button>
+                    <button type="button" id="rv-upload-btn" onclick="saveReceiptToEntry()"
+                        class="flex items-center gap-1.5 px-5 py-2.5 rounded-full bg-gradient-to-r from-moon to-amber-500 text-abyss text-xs font-bold hover:brightness-110 shadow-glowMoon transition-all">
+                        <i class="ph-bold ph-floppy-disk text-sm"></i>
+                        <span>Beleg speichern</span>
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- VERSTECKTER DIN-A4 EIGENBELEG FÜR PDF-EXPORT -->
+    <div id="print-receipt">
+        <div style="display:flex; justify-content:space-between; align-items:flex-start; border-bottom:2px solid #0f172a; padding-bottom:16px; margin-bottom:24px;">
+            <div>
+                <h1 style="margin:0; font-size:22px; font-weight:800; letter-spacing:0.5px;">EIGENBELEG / QUITTUNG</h1>
+                <p style="margin:4px 0 0 0; font-size:13px; color:#475569;">Goon Lagoon premium · Ticket &amp; Event Ledger</p>
+            </div>
+            <div style="text-align:right; font-size:12px; line-height:1.6;">
+                <div><strong>Beleg-Nr.:</strong> <span id="pr-id">-</span></div>
+                <div><strong>Buchungsdatum:</strong> <span id="pr-date">-</span></div>
+                <div><strong>Kategorie:</strong> <span id="pr-cat">-</span></div>
+            </div>
+        </div>
+
+        <table style="width:100%; border-collapse:collapse; margin-bottom:24px; font-size:13px;">
+            <thead>
+                <tr style="background:#f1f5f9; border-bottom:1px solid #cbd5e1;">
+                    <th style="padding:10px; text-align:left;">Beschreibung / Anbieter / Event</th>
+                    <th style="padding:10px; text-align:center;">Menge</th>
+                    <th style="padding:10px; text-align:right;">Einzelpreis</th>
+                    <th style="padding:10px; text-align:right;">Gesamt</th>
+                </tr>
+            </thead>
+            <tbody>
+                <tr style="border-bottom:1px solid #e2e8f0;">
+                    <td style="padding:12px 10px;">
+                        <div id="pr-desc" style="font-weight:700;">-</div>
+                        <div id="pr-meta" style="font-size:11px; color:#64748b; margin-top:4px;">-</div>
+                    </td>
+                    <td id="pr-qty" style="padding:12px 10px; text-align:center; font-family:'JetBrains Mono', monospace;">1×</td>
+                    <td id="pr-unit" style="padding:12px 10px; text-align:right; font-family:'JetBrains Mono', monospace;">0,00 €</td>
+                    <td id="pr-amount" style="padding:12px 10px; text-align:right; font-family:'JetBrains Mono', monospace; font-weight:700;">0,00 €</td>
+                </tr>
+            </tbody>
+        </table>
+
+        <div style="display:flex; justify-content:flex-end; margin-bottom:28px;">
+            <div style="width:300px; font-size:13px; line-height:1.8;">
+                <div style="display:flex; justify-content:space-between; color:#475569;">
+                    <span>Netto:</span>
+                    <span id="pr-net" style="font-family:'JetBrains Mono', monospace;">0,00 €</span>
+                </div>
+                <div style="display:flex; justify-content:space-between; color:#475569;">
+                    <span id="pr-vat-label">MwSt.:</span>
+                    <span id="pr-vat" style="font-family:'JetBrains Mono', monospace;">0,00 €</span>
+                </div>
+                <div id="pr-orig-curr-row" style="display:none; justify-content:space-between; color:#475569; font-size:12px;">
+                    <span>Originalwährung:</span>
+                    <span id="pr-orig-curr" style="font-family:'JetBrains Mono', monospace;">-</span>
+                </div>
+                <div style="display:flex; justify-content:space-between; border-top:2px solid #0f172a; padding-top:8px; margin-top:4px; font-size:16px; font-weight:800;">
+                    <span>Gesamtbetrag (Brutto):</span>
+                    <span id="pr-total" style="font-family:'JetBrains Mono', monospace;">0,00 €</span>
+                </div>
+            </div>
+        </div>
+
+        <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:8px; padding:12px 14px; font-size:12px; color:#334155; margin-bottom:48px;">
+            <strong>Zahlungsmittel &amp; Vermerk:</strong> <span id="pr-notes">-</span>
+        </div>
+
+        <div style="display:flex; justify-content:space-between; align-items:flex-end; font-size:11px; color:#64748b;">
+            <div>Erstellt am <span id="pr-print-date"></span> über Goon Lagoon premium Vault</div>
+            <div style="width:220px; border-top:1px solid #0f172a; padding-top:6px; text-align:center; color:#0f172a;">
+                Unterschrift / Bestätigung
+            </div>
+        </div>
+    </div>
+
     <script type="module">
         import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
         import { getAuth, signInWithEmailAndPassword, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
         import { getFirestore, doc, setDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+        import { getStorage, ref as storageRefFn, uploadBytes, getDownloadURL, deleteObject } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-storage.js";
 
         const USER_FIREBASE_CONFIG = {
             apiKey: "AIzaSyCCWVObbbDpUNaBYvF_DCkVffrK5ndtigI",
@@ -803,6 +1029,7 @@
         const appId = typeof __app_id !== 'undefined' ? __app_id : 'glp-nocturne-vault';
         const LOCAL_STORAGE_KEY = 'glp_nocturne_vault_state_v1';
         let db = null;
+        let storage = null;
         let auth = null;
         let currentUser = null;
         let unsubscribeVault = null;
@@ -1072,6 +1299,7 @@
                 const app = initializeApp(firebaseConfig);
                 auth = getAuth(app);
                 db = getFirestore(app);
+                storage = getStorage(app);
 
                 const lockScreen = document.getElementById('auth-lock-screen');
 
@@ -1637,7 +1865,7 @@
                         return false;
                     }
                 }
-                if (filterMissingOnly && item.hasReceipt) {
+                if (filterMissingOnly && (item.hasReceipt || Boolean(item.receiptUrl))) {
                     return false;
                 }
                 if (searchQuery && !isSecretWord) {
@@ -1806,7 +2034,7 @@
 
             subtitle.textContent = `${filteredExpenses.length} ${filteredExpenses.length === 1 ? 'Eintrag' : 'Einträge'} im ausgewählten Zeitraum`;
 
-            const missingCount = expenses.filter(e => !e.hasReceipt).length;
+            const missingCount = expenses.filter(e => !e.hasReceipt && !e.receiptUrl).length;
             const missingBadge = document.getElementById('missing-count-badge');
             if (missingBadge) missingBadge.textContent = missingCount;
 
@@ -1910,9 +2138,16 @@
                         ${(isListed || isSoldOrDelivered) && cost > 0 ? `<div class="font-mono text-[10px] text-moonlight/50">EK: ${formatMoney(cost)}</div>` : `<div class="font-mono text-[10px] text-moonlight/45">Netto: ${formatMoney(item.netAmount)}</div>`}
                     </td>
                     <td class="py-3.5 px-4 text-center">
-                        <button type="button" onclick="toggleReceiptStatus('${item.id}')" title="Belegstatus umschalten"
-                            class="inline-flex items-center justify-center w-7 h-7 rounded-full transition-colors ${item.hasReceipt ? 'bg-lagoon/15 text-lagoon border border-lagoon/30' : 'bg-crimson/15 text-crimson border border-crimson/30'}">
-                            <i class="ph-bold ${item.hasReceipt ? 'ph-check' : 'ph-warning'} text-xs"></i>
+                        <button type="button" onclick="openReceiptModal('${item.id}')" title="${item.receiptUrl ? 'Beleg ansehen / PDF drucken' : 'Beleg-Tresor öffnen (Upload / PDF)'}"
+                            class="inline-flex items-center justify-center gap-1 px-2.5 h-7 rounded-full text-[11px] font-bold transition-colors ${
+                                item.receiptUrl
+                                    ? 'bg-lagoon/20 text-lagoon border border-lagoon/45 hover:bg-lagoon hover:text-abyss'
+                                    : (item.hasReceipt
+                                        ? 'bg-moon/15 text-moon border border-moon/35 hover:bg-moon hover:text-abyss'
+                                        : 'bg-crimson/15 text-crimson border border-crimson/30 hover:bg-crimson hover:text-white')
+                            }">
+                            <i class="ph-bold ${item.receiptUrl ? 'ph-file-check' : (item.hasReceipt ? 'ph-check' : 'ph-warning')} text-xs"></i>
+                            <span class="hidden xl:inline">${item.receiptUrl ? 'Beleg' : (item.hasReceipt ? 'Ja' : 'Fehlt')}</span>
                         </button>
                     </td>
                     <td class="py-3.5 px-4 sm:px-6 text-right whitespace-nowrap">
@@ -2004,6 +2239,15 @@
             document.getElementById('exp-source-listed-id').value = '';
             document.getElementById('custom-vat-wrapper').classList.add('hidden');
             document.getElementById('exp-buyer').value = '';
+            drawerPickedReceiptFile = null;
+            const drawerFileInput = document.getElementById('exp-receipt-file');
+            if (drawerFileInput) drawerFileInput.value = '';
+            const drawerFileLabel = document.getElementById('drawer-receipt-file-label');
+            if (drawerFileLabel) drawerFileLabel.textContent = 'Datei auswählen (max. 10 MB)...';
+            const drawerExistingBox = document.getElementById('drawer-existing-receipt');
+            if (drawerExistingBox) drawerExistingBox.classList.add('hidden');
+            const drawerVaultBtn = document.getElementById('drawer-open-vault-btn');
+            if (drawerVaultBtn) drawerVaultBtn.classList.add('hidden');
 
             if (editId) {
                 const item = expenses.find(e => e.id === editId);
@@ -2038,7 +2282,15 @@
                 document.getElementById('exp-vendor').value = item.vendor || '';
                 document.getElementById('exp-payment').value = item.paymentMethod || 'Firmenkreditkarte';
                 document.getElementById('exp-desc').value = item.description || '';
-                document.getElementById('exp-receipt').checked = Boolean(item.hasReceipt);
+                document.getElementById('exp-receipt').checked = Boolean(item.hasReceipt || item.receiptUrl);
+                if (drawerVaultBtn) drawerVaultBtn.classList.remove('hidden');
+                if (item.receiptUrl && drawerExistingBox) {
+                    drawerExistingBox.classList.remove('hidden');
+                    const nameEl = document.getElementById('drawer-existing-receipt-name');
+                    const linkEl = document.getElementById('drawer-existing-receipt-link');
+                    if (nameEl) nameEl.textContent = item.receiptName || 'Beleg hinterlegt';
+                    if (linkEl) linkEl.href = item.receiptUrl;
+                }
 
                 setFormCurrency(entryCurr);
             } else {
@@ -2264,8 +2516,11 @@
             }
         }
 
-        function saveExpenseForm(event) {
+        async function saveExpenseForm(event) {
             event.preventDefault();
+
+            const submitBtn = document.getElementById('exp-submit-btn');
+            const origSubmitHtml = submitBtn ? submitBtn.innerHTML : '';
 
             const editId = document.getElementById('exp-id').value;
             const sourceListedId = document.getElementById('exp-source-listed-id').value;
@@ -2306,13 +2561,23 @@
             const vendor = document.getElementById('exp-vendor').value.trim();
             const paymentMethod = document.getElementById('exp-payment').value;
             const description = document.getElementById('exp-desc').value.trim();
-            const hasReceipt = document.getElementById('exp-receipt').checked;
+            let hasReceipt = document.getElementById('exp-receipt').checked;
 
             const existingItem = editId ? expenses.find(e => e.id === editId) : null;
+            const sourceListedItem = (!editId && sourceListedId) ? expenses.find(e => e.id === sourceListedId) : null;
+
+            const recordId = editId || ('exp-' + Date.now() + '-' + Math.random().toString(36).substring(2, 6));
+            const inheritedReceipt = (!existingItem && sourceListedItem && sourceListedItem.receiptUrl) ? {
+                receiptUrl: sourceListedItem.receiptUrl,
+                receiptName: sourceListedItem.receiptName || '',
+                receiptPath: sourceListedItem.receiptPath || '',
+                receiptType: sourceListedItem.receiptType || ''
+            } : {};
 
             const record = {
                 ...(existingItem || {}),
-                id: editId || ('exp-' + Date.now() + '-' + Math.random().toString(36).substring(2, 6)),
+                ...inheritedReceipt,
+                id: recordId,
                 category,
                 date,
                 quantity: qty,
@@ -2326,8 +2591,37 @@
                 vendor,
                 paymentMethod,
                 description,
-                hasReceipt
+                hasReceipt: Boolean(hasReceipt || inheritedReceipt.receiptUrl || existingItem?.receiptUrl)
             };
+
+            // Falls im Drawer direkt ein Beleg ausgewählt wurde, jetzt hochladen
+            if (drawerPickedReceiptFile) {
+                if (!storage) {
+                    showToast('Firebase Storage nicht verfügbar — Buchung wird ohne Datei gespeichert.');
+                } else {
+                    try {
+                        if (submitBtn) {
+                            submitBtn.disabled = true;
+                            submitBtn.innerHTML = '<i class="ph-bold ph-spinner animate-spin"></i><span>Beleg wird hochgeladen...</span>';
+                        }
+                        const uploaded = await uploadReceiptFileToStorage(drawerPickedReceiptFile, recordId, record.receiptPath);
+                        record.receiptUrl = uploaded.url;
+                        record.receiptName = uploaded.name;
+                        record.receiptPath = uploaded.path;
+                        record.receiptType = uploaded.type;
+                        record.hasReceipt = true;
+                    } catch (err) {
+                        console.error('Drawer Beleg-Upload Fehler:', err);
+                        showToast('Beleg-Upload fehlgeschlagen (' + (err.code || err.message) + '). Buchung trotzdem gespeichert.');
+                    } finally {
+                        if (submitBtn) {
+                            submitBtn.disabled = false;
+                            submitBtn.innerHTML = origSubmitHtml;
+                        }
+                    }
+                }
+                drawerPickedReceiptFile = null;
+            }
 
             if (editId) {
                 const idx = expenses.findIndex(e => e.id === editId);
@@ -2516,6 +2810,11 @@
         }
 
         function deleteExpense(id) {
+            const target = expenses.find(e => e.id === id);
+            if (target && target.receiptPath && storage) {
+                const oldRef = storageRefFn(storage, target.receiptPath);
+                deleteObject(oldRef).catch(() => {});
+            }
             expenses = expenses.filter(e => e.id !== id);
             saveExpensesToStorage();
             renderApp();
@@ -2822,7 +3121,7 @@
                 showToast('Keine Daten zum Exportieren vorhanden.');
                 return;
             }
-            const headers = ['Datum', 'Kategorie', 'Team', 'Anzahl', 'Anbieter', 'Beschreibung', 'Kaeufer', 'EK_EUR', 'Brutto_VK_EUR', 'Gewinnmarge_EUR', 'Originalwaehrung', 'Beleg'];
+            const headers = ['Datum', 'Kategorie', 'Team', 'Anzahl', 'Anbieter', 'Beschreibung', 'Kaeufer', 'EK_EUR', 'Brutto_VK_EUR', 'Gewinnmarge_EUR', 'Originalwaehrung', 'Beleg', 'Beleg_Datei', 'Beleg_Link'];
             const rows = filtered.map(e => {
                 const gross = Number(e.grossAmount) || 0;
                 const cost = Number(e.costBasis) || 0;
@@ -2840,7 +3139,9 @@
                     gross.toFixed(2).replace('.', ','),
                     margin.toFixed(2).replace('.', ','),
                     e.entryCurrency || 'EUR',
-                    e.hasReceipt ? 'Ja' : 'Nein'
+                    (e.hasReceipt || e.receiptUrl) ? 'Ja' : 'Nein',
+                    `"${(e.receiptName || '').replace(/"/g, '""')}"`,
+                    `"${(e.receiptUrl || '').replace(/"/g, '""')}"`
                 ].join(';');
             });
 
@@ -2932,6 +3233,323 @@
             }, 3400);
         }
 
+        // ==========================================
+        // BELEG-TRESOR (Firebase Storage + PDF-Eigenbeleg)
+        // ==========================================
+        let activeReceiptId = null;
+        let pickedReceiptFile = null;
+        let drawerPickedReceiptFile = null;
+
+        async function uploadReceiptFileToStorage(file, entryId, previousStoragePath = '') {
+            if (!storage) throw new Error('Firebase Storage ist noch nicht initialisiert.');
+            const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, '_');
+            const storagePath = `belege/${activeVaultCode}/${entryId}/${Date.now()}_${safeName}`;
+            const fileRef = storageRefFn(storage, storagePath);
+
+            await uploadBytes(fileRef, file);
+            const downloadUrl = await getDownloadURL(fileRef);
+
+            if (previousStoragePath && previousStoragePath !== storagePath) {
+                const oldRef = storageRefFn(storage, previousStoragePath);
+                deleteObject(oldRef).catch(() => {});
+            }
+
+            return {
+                url: downloadUrl,
+                name: file.name,
+                path: storagePath,
+                type: file.type || ''
+            };
+        }
+
+        function onDrawerReceiptFilePicked(event) {
+            const file = event.target.files?.[0];
+            const label = document.getElementById('drawer-receipt-file-label');
+            if (!file) {
+                drawerPickedReceiptFile = null;
+                if (label) label.textContent = 'Datei auswählen (max. 10 MB)...';
+                return;
+            }
+            if (file.size > 10 * 1024 * 1024) {
+                showToast('Datei zu groß (max. 10 MB erlaubt).');
+                event.target.value = '';
+                drawerPickedReceiptFile = null;
+                if (label) label.textContent = 'Datei auswählen (max. 10 MB)...';
+                return;
+            }
+            drawerPickedReceiptFile = file;
+            if (label) label.textContent = `${file.name} (${(file.size / 1024).toFixed(0)} KB)`;
+            const receiptCheckbox = document.getElementById('exp-receipt');
+            if (receiptCheckbox) receiptCheckbox.checked = true;
+        }
+
+        function openReceiptModalFromDrawer() {
+            const editId = document.getElementById('exp-id')?.value;
+            if (!editId) return;
+            openReceiptModal(editId);
+        }
+
+        function openReceiptModal(id) {
+            const item = expenses.find(e => e.id === id);
+            if (!item) return;
+            activeReceiptId = id;
+            pickedReceiptFile = null;
+
+            const modal = document.getElementById('receipt-vault-modal');
+            document.getElementById('rv-entry-title').textContent = `${formatDateGerman(item.date)} · ${item.description || item.vendor || 'Buchung'}`;
+            document.getElementById('rv-selected-file').textContent = 'Keine Datei ausgewählt · max. 10 MB';
+            document.getElementById('rv-file-input').value = '';
+            document.getElementById('rv-status').className = 'hidden';
+
+            const toggle = document.getElementById('rv-has-receipt-toggle');
+            if (toggle) toggle.checked = Boolean(item.hasReceipt || item.receiptUrl);
+
+            updateExistingReceiptUI(item);
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
+
+        function closeReceiptModal() {
+            const modal = document.getElementById('receipt-vault-modal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+            activeReceiptId = null;
+            pickedReceiptFile = null;
+        }
+
+        function updateExistingReceiptUI(item) {
+            const box = document.getElementById('rv-existing-box');
+            const nameEl = document.getElementById('rv-existing-name');
+            const linkEl = document.getElementById('rv-existing-link');
+            const previewWrap = document.getElementById('rv-preview-wrap');
+            const previewImg = document.getElementById('rv-preview-img');
+
+            if (item.receiptUrl) {
+                box.classList.remove('hidden');
+                nameEl.textContent = item.receiptName || 'Beleg hinterlegt';
+                linkEl.href = item.receiptUrl;
+
+                const isImage = /\.(png|jpe?g|webp)$/i.test(item.receiptName || '') || (item.receiptType || '').startsWith('image/');
+                if (isImage) {
+                    previewImg.src = item.receiptUrl;
+                    previewWrap.classList.remove('hidden');
+                } else {
+                    previewWrap.classList.add('hidden');
+                }
+            } else {
+                box.classList.add('hidden');
+                previewWrap.classList.add('hidden');
+            }
+        }
+
+        function setPickedReceiptFile(file) {
+            const label = document.getElementById('rv-selected-file');
+            if (!file) {
+                pickedReceiptFile = null;
+                label.textContent = 'Keine Datei ausgewählt · max. 10 MB';
+                return;
+            }
+            if (file.size > 10 * 1024 * 1024) {
+                showReceiptStatus('Datei zu groß (max. 10 MB erlaubt).', 'error');
+                pickedReceiptFile = null;
+                label.textContent = 'Keine Datei ausgewählt · max. 10 MB';
+                return;
+            }
+            pickedReceiptFile = file;
+            label.textContent = `${file.name} (${(file.size / 1024).toFixed(0)} KB)`;
+            document.getElementById('rv-status').className = 'hidden';
+        }
+
+        function onReceiptFilePicked(event) {
+            const file = event.target.files?.[0];
+            if (file && file.size > 10 * 1024 * 1024) {
+                event.target.value = '';
+            }
+            setPickedReceiptFile(file || null);
+        }
+
+        function handleReceiptDrop(event) {
+            event.preventDefault();
+            const zone = document.getElementById('rv-dropzone');
+            if (zone) zone.classList.remove('border-moon', 'bg-moon/5');
+            const file = event.dataTransfer?.files?.[0];
+            if (!file) return;
+            const allowed = ['image/png', 'image/jpeg', 'image/webp', 'application/pdf'];
+            if (file.type && !allowed.includes(file.type)) {
+                showReceiptStatus('Bitte nur PDF, JPG, PNG oder WebP hochladen.', 'error');
+                return;
+            }
+            setPickedReceiptFile(file);
+        }
+
+        function toggleReceiptFlagInModal() {
+            const item = expenses.find(e => e.id === activeReceiptId);
+            if (!item) return;
+            const toggle = document.getElementById('rv-has-receipt-toggle');
+            item.hasReceipt = Boolean(toggle?.checked);
+            saveExpensesToStorage();
+            renderApp();
+            showToast(item.hasReceipt ? 'Als „Beleg vorhanden“ markiert' : 'Beleg-Markierung entfernt');
+        }
+
+        function showReceiptStatus(msg, type = 'info') {
+            const el = document.getElementById('rv-status');
+            el.textContent = msg;
+            el.className = 'text-xs font-semibold rounded-xl px-3.5 py-2.5 border ';
+            if (type === 'success') el.className += 'bg-lagoon/15 text-lagoon border-lagoon/30';
+            else if (type === 'error') el.className += 'bg-crimson/15 text-crimson border-crimson/30';
+            else el.className += 'bg-moon/15 text-moon border-moon/30';
+        }
+
+        async function saveReceiptToEntry() {
+            const item = expenses.find(e => e.id === activeReceiptId);
+            if (!item) return;
+            if (!pickedReceiptFile) {
+                showReceiptStatus('Bitte zuerst eine PDF- oder Bild-Datei auswählen.', 'error');
+                return;
+            }
+            if (!storage) {
+                showReceiptStatus('Firebase Storage ist noch nicht initialisiert.', 'error');
+                return;
+            }
+
+            const btn = document.getElementById('rv-upload-btn');
+            const origHtml = btn.innerHTML;
+            btn.disabled = true;
+            btn.innerHTML = '<i class="ph-bold ph-spinner animate-spin text-sm"></i><span>Lädt hoch...</span>';
+
+            try {
+                showReceiptStatus('Lade Beleg in Firebase Storage hoch...', 'info');
+                const uploaded = await uploadReceiptFileToStorage(pickedReceiptFile, item.id, item.receiptPath);
+
+                item.receiptUrl = uploaded.url;
+                item.receiptName = uploaded.name;
+                item.receiptPath = uploaded.path;
+                item.receiptType = uploaded.type;
+                item.hasReceipt = true;
+
+                const toggle = document.getElementById('rv-has-receipt-toggle');
+                if (toggle) toggle.checked = true;
+
+                saveExpensesToStorage();
+                renderApp();
+                updateExistingReceiptUI(item);
+
+                // Falls Drawer für denselben Eintrag offen ist, dort ebenfalls aktualisieren
+                if (document.getElementById('exp-id')?.value === item.id) {
+                    const dBox = document.getElementById('drawer-existing-receipt');
+                    const dName = document.getElementById('drawer-existing-receipt-name');
+                    const dLink = document.getElementById('drawer-existing-receipt-link');
+                    if (dBox) dBox.classList.remove('hidden');
+                    if (dName) dName.textContent = item.receiptName;
+                    if (dLink) dLink.href = item.receiptUrl;
+                    const expReceiptCb = document.getElementById('exp-receipt');
+                    if (expReceiptCb) expReceiptCb.checked = true;
+                }
+
+                pickedReceiptFile = null;
+                document.getElementById('rv-file-input').value = '';
+                document.getElementById('rv-selected-file').textContent = 'Keine Datei ausgewählt · max. 10 MB';
+                showReceiptStatus('✅ Beleg hochgeladen & im Tresor verknüpft!', 'success');
+                showToast('Beleg gespeichert');
+            } catch (err) {
+                console.error('Upload-Fehler:', err);
+                let hint = err.message || err.code || 'Unbekannter Fehler';
+                if (err.code === 'storage/unauthorized') {
+                    hint = 'Keine Berechtigung in Firebase Storage. Bitte Storage-Regel „allow read, write: if request.auth != null;“ aktivieren.';
+                }
+                showReceiptStatus('❌ Upload fehlgeschlagen: ' + hint, 'error');
+            } finally {
+                btn.disabled = false;
+                btn.innerHTML = origHtml;
+            }
+        }
+
+        async function deleteReceiptFromEntry() {
+            const item = expenses.find(e => e.id === activeReceiptId);
+            if (!item || !item.receiptUrl) return;
+            if (!confirm('Hinterlegten Beleg wirklich von dieser Buchung entfernen?')) return;
+
+            try {
+                if (item.receiptPath && storage) {
+                    const fileRef = storageRefFn(storage, item.receiptPath);
+                    await deleteObject(fileRef).catch(() => {});
+                }
+            } catch (e) {}
+
+            delete item.receiptUrl;
+            delete item.receiptName;
+            delete item.receiptPath;
+            delete item.receiptType;
+            item.hasReceipt = false;
+
+            const toggle = document.getElementById('rv-has-receipt-toggle');
+            if (toggle) toggle.checked = false;
+
+            if (document.getElementById('exp-id')?.value === item.id) {
+                const dBox = document.getElementById('drawer-existing-receipt');
+                if (dBox) dBox.classList.add('hidden');
+                const expReceiptCb = document.getElementById('exp-receipt');
+                if (expReceiptCb) expReceiptCb.checked = false;
+            }
+
+            saveExpensesToStorage();
+            renderApp();
+            updateExistingReceiptUI(item);
+            showReceiptStatus('Beleg entfernt.', 'info');
+            showToast('Beleg gelöscht');
+        }
+
+        function printEntryReceipt() {
+            const item = expenses.find(e => e.id === activeReceiptId);
+            if (!item) return;
+
+            const qty = Math.max(1, Number(item.quantity) || 1);
+            const gross = Number(item.grossAmount) || 0;
+            const unitGross = gross / qty;
+            const club = detectFirstMentionedTeam(`${item.description || ''} ${item.vendor || ''}`);
+
+            document.getElementById('pr-id').textContent = item.id || 'GLP';
+            document.getElementById('pr-date').textContent = formatDateGerman(item.date);
+            document.getElementById('pr-cat').textContent = [item.category, club ? club.name : ''].filter(Boolean).join(' · ') || 'Buchung';
+            document.getElementById('pr-desc').textContent = item.description || item.vendor || 'Ticket / Membership';
+            document.getElementById('pr-meta').textContent = [
+                item.vendor ? `Anbieter: ${item.vendor}` : '',
+                item.buyer ? `Käufer: ${item.buyer}` : ''
+            ].filter(Boolean).join(' · ') || 'Goon Lagoon premium';
+
+            document.getElementById('pr-qty').textContent = `${qty}×`;
+            document.getElementById('pr-unit').textContent = formatMoney(unitGross);
+            document.getElementById('pr-amount').textContent = formatMoney(gross);
+            document.getElementById('pr-net').textContent = formatMoney(item.netAmount);
+            document.getElementById('pr-vat-label').textContent = `MwSt. (${item.vatRate ?? 19}%):`;
+            document.getElementById('pr-vat').textContent = formatMoney(item.vatAmount);
+            document.getElementById('pr-total').textContent = formatMoney(gross);
+
+            const origCurrRow = document.getElementById('pr-orig-curr-row');
+            const origCurrEl = document.getElementById('pr-orig-curr');
+            if (item.entryCurrency === 'GBP' && origCurrRow && origCurrEl) {
+                origCurrRow.style.display = 'flex';
+                origCurrEl.textContent = `${formatMoney(gross, 'GBP')} (Kurs: 1 € = ${Number(currencySettings.eurToGbp || 0.85).toFixed(4).replace('.', ',')} £)`;
+            } else if (origCurrRow) {
+                origCurrRow.style.display = 'none';
+            }
+
+            const notesParts = [item.paymentMethod || 'Sonstiges'];
+            if (Number(item.costBasis) > 0) {
+                notesParts.push(`Einkaufspreis (EK): ${formatMoney(item.costBasis)}`);
+                if (isSoldCategory(item.category) || isDeliveredCategory(item.category)) {
+                    const margin = gross - Number(item.costBasis);
+                    const sign = margin >= 0 ? '+' : '';
+                    notesParts.push(`Gewinnmarge: ${sign}${formatMoney(margin)}`);
+                }
+            }
+            document.getElementById('pr-notes').textContent = notesParts.join(' · ');
+            document.getElementById('pr-print-date').textContent = new Date().toLocaleDateString('de-DE');
+
+            window.print();
+        }
+
         function initApp() {
             initCloudSync();
         }
@@ -2986,7 +3604,17 @@
             renderApp,
             openCloudSyncModal,
             applyNewVaultCode,
-            copyVaultShareUrl
+            copyVaultShareUrl,
+            openReceiptModal,
+            closeReceiptModal,
+            onReceiptFilePicked,
+            handleReceiptDrop,
+            toggleReceiptFlagInModal,
+            saveReceiptToEntry,
+            deleteReceiptFromEntry,
+            printEntryReceipt,
+            onDrawerReceiptFilePicked,
+            openReceiptModalFromDrawer
         });
 
         if (document.readyState === 'loading') {
